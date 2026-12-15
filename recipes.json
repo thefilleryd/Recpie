@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-15T19:50:49.396Z",
+  "updatedAt": "2026-12-15T19:52:39.918Z",
   "publicReadOnly": false,
   "recipes": [
     {
@@ -47,7 +47,6 @@
       "cookTime": 10,
       "servings": 12,
       "tags": [
-        "Alla recept",
         "Bakning",
         "Bröd i långpanna",
         "Bröd och frallor",
@@ -77,7 +76,7 @@
       "notes": "",
       "favorite": false,
       "isStarter": false,
-      "updatedAt": "2026-12-15T18:51:20.332Z"
+      "updatedAt": "2026-12-15T19:51:37.268Z"
     },
     {
       "id": "asian-style-sirloin-and-noodle-stir--rml01",
@@ -124,7 +123,9 @@
       "tags": [
         "Efterrätt",
         "Fika",
-        "Kladdkaka"
+        "Kladdkaka",
+        "dessert",
+        "bak & dessert"
       ],
       "ingredients": [
         "150 g Svenskt Smör från Arla®",
@@ -147,7 +148,7 @@
       "notes": "Tips: Grädda i ugn tills smeten inte fastnar på potatissticka",
       "favorite": false,
       "isStarter": false,
-      "updatedAt": "2026-12-15T18:46:48.145Z"
+      "updatedAt": "2026-12-15T19:52:22.824Z"
     },
     {
       "id": "l-ttbakade-morotsfrallor-23urn",
