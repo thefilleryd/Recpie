@@ -1,0 +1,482 @@
+import { sanitizeUrl } from './utils.js';
+
+export function parseIsoDurationToMinutes(iso) {
+  if (typeof iso === 'number' && Number.isFinite(iso)) return Math.round(iso);
+  const str = String(iso ?? '').trim();
+  if (!str) return 0;
+
+  // Numeric string like "25" or "25 min"
+  if (/^\d+$/.test(str)) return Number(str);
+
+  const isoMatch = str.match(/^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/i);
+  if (isoMatch) {
+    const days = Number(isoMatch[1] || 0);
+    const hours = Number(isoMatch[2] || 0);
+    const mins = Number(isoMatch[3] || 0);
+    const secs = Number(isoMatch[4] || 0);
+    return days * 24 * 60 + hours * 60 + mins + Math.round(secs / 60);
+  }
+
+  let total = 0;
+  const hrMatch = str.match(/(\d+(?:\.\d+)?)\s*(?:h|hr|hrs|hour|hours)\b/i);
+  const minMatch = str.match(/(\d+(?:\.\d+)?)\s*(?:m|min|mins|minute|minutes)\b/i);
+  if (hrMatch) total += Math.round(Number(hrMatch[1]) * 60);
+  if (minMatch) total += Math.round(Number(minMatch[1]));
+  return total;
+}
+
+function decodeHtmlEntities(str) {
+  if (!str) return '';
+  const textarea = document.createElement('textarea');
+  textarea.innerHTML = String(str);
+  return textarea.value;
+}
+
+function cleanText(str) {
+  return decodeHtmlEntities(String(str ?? ''))
+    .replace(/\u00a0/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function parseServingsCount(yieldVal) {
+  if (typeof yieldVal === 'number' && Number.isFinite(yieldVal) && yieldVal > 0) {
+    return Math.round(yieldVal);
+  }
+  const raw = Array.isArray(yieldVal) ? yieldVal[0] : yieldVal;
+  const match = String(raw ?? '').match(/(\d+)/);
+  return match ? Math.max(1, Number(match[1])) : 4;
+}
+
+function extractImageUrl(imageField, baseUrl = '') {
+  const pick = (item) => {
+    if (!item) return '';
+    if (typeof item === 'string') return item;
+    if (typeof item === 'object') return item.url || item.contentUrl || '';
+    return '';
+  };
+  let candidate = '';
+  if (Array.isArray(imageField)) {
+    for (const item of imageField) {
+      candidate = pick(item);
+      if (candidate) break;
+    }
+  } else {
+    candidate = pick(imageField);
+  }
+  if (!candidate) return '';
+  try {
+    const resolved = baseUrl ? new URL(candidate, baseUrl).href : candidate;
+    return sanitizeUrl(resolved);
+  } catch {
+    return sanitizeUrl(candidate);
+  }
+}
+
+function extractInstructionsFromJsonLd(field) {
+  const steps = [];
+  const walk = (node) => {
+    if (!node) return;
+    if (typeof node === 'string') {
+      node
+        .split(/\r?\n+/)
+        .map((s) => cleanText(s))
+        .filter(Boolean)
+        .forEach((s) => steps.push(s.replace(/^(?:step\s*\d+[:.)]?|\d+[:.)])\s*/i, '')));
+      return;
+    }
+    if (Array.isArray(node)) {
+      node.forEach(walk);
+      return;
+    }
+    if (typeof node === 'object') {
+      if (Array.isArray(node.itemListElement)) {
+        walk(node.itemListElement);
+        return;
+      }
+      if (node.text || node.name) {
+        const text = cleanText(node.text || node.name);
+        if (text) steps.push(text.replace(/^(?:step\s*\d+[:.)]?|\d+[:.)])\s*/i, ''));
+      }
+    }
+  };
+  walk(field);
+  return steps.filter(Boolean);
+}
+
+function extractTagsFromJsonLd(recipeObj) {
+  const tags = new Set();
+  const addTokens = (val) => {
+    if (!val) return;
+    const arr = Array.isArray(val) ? val : String(val).split(/[,;|]/);
+    arr.forEach((item) => {
+      const cleaned = cleanText(item);
+      if (cleaned && cleaned.length <= 28) tags.add(cleaned);
+    });
+  };
+  addTokens(recipeObj.recipeCategory);
+  addTokens(recipeObj.recipeCuisine);
+  addTokens(recipeObj.keywords);
+  if (Array.isArray(recipeObj.suitableForDiet)) {
+    recipeObj.suitableForDiet.forEach((d) => {
+      const name = String(d).split('/').pop().replace(/Diet$/i, '');
+      if (name) tags.add(name);
+    });
+  }
+  return Array.from(tags).slice(0, 6);
+}
+
+function findRecipeNode(obj) {
+  if (!obj || typeof obj !== 'object') return null;
+  if (Array.isArray(obj)) {
+    for (const item of obj) {
+      const found = findRecipeNode(item);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  const type = obj['@type'];
+  const types = Array.isArray(type) ? type : [type];
+  if (types.some((t) => typeof t === 'string' && /(^|:|\/)Recipe$/i.test(t.trim()))) {
+    return obj;
+  }
+
+  if (Array.isArray(obj['@graph'])) {
+    const found = findRecipeNode(obj['@graph']);
+    if (found) return found;
+  }
+
+  for (const key of Object.keys(obj)) {
+    if (key === '@context') continue;
+    const val = obj[key];
+    if (val && typeof val === 'object') {
+      const found = findRecipeNode(val);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+export function parseRecipeFromHtml(htmlText, sourceUrl = '') {
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(htmlText, 'text/html');
+
+  // 1. Prioritize JSON-LD (@type: "Recipe")
+  const ldScripts = Array.from(doc.querySelectorAll('script[type="application/ld+json"]'));
+  for (const script of ldScripts) {
+    const rawJson = script.textContent?.trim();
+    if (!rawJson) continue;
+    try {
+      const parsed = JSON.parse(rawJson);
+      const recipeNode = findRecipeNode(parsed);
+      if (recipeNode) {
+        const ingredients = Array.isArray(recipeNode.recipeIngredient)
+          ? recipeNode.recipeIngredient.map((item) => cleanText(item)).filter(Boolean)
+          : [];
+        const instructions = extractInstructionsFromJsonLd(recipeNode.recipeInstructions);
+        const prepTime = parseIsoDurationToMinutes(recipeNode.prepTime);
+        let cookTime = parseIsoDurationToMinutes(recipeNode.cookTime);
+        if (!cookTime && !prepTime && recipeNode.totalTime) {
+          cookTime = parseIsoDurationToMinutes(recipeNode.totalTime);
+        }
+
+        return {
+          parserUsed: 'JSON-LD',
+          title: cleanText(recipeNode.name) || cleanText(doc.title) || 'Imported Recipe',
+          summary: cleanText(recipeNode.description).slice(0, 260),
+          image: extractImageUrl(recipeNode.image, sourceUrl) ||
+            extractImageUrl(doc.querySelector('meta[property="og:image"]')?.getAttribute('content'), sourceUrl),
+          prepTime,
+          cookTime,
+          servings: parseServingsCount(recipeNode.recipeYield),
+          tags: extractTagsFromJsonLd(recipeNode),
+          ingredients,
+          instructions,
+          sourceUrl: sanitizeUrl(sourceUrl),
+          notes: '',
+        };
+      }
+    } catch {
+      // Malformed JSON-LD block; continue checking others or fall back to HTML
+    }
+  }
+
+  // 2. Microdata / Semantic HTML Fallback
+  const title =
+    cleanText(doc.querySelector('[itemprop="name"]')?.textContent) ||
+    cleanText(doc.querySelector('meta[property="og:title"]')?.getAttribute('content')) ||
+    cleanText(doc.querySelector('h1')?.textContent) ||
+    cleanText(doc.title) ||
+    'Imported Recipe';
+
+  const summary =
+    cleanText(doc.querySelector('[itemprop="description"]')?.textContent) ||
+    cleanText(doc.querySelector('meta[property="og:description"]')?.getAttribute('content')) ||
+    cleanText(doc.querySelector('meta[name="description"]')?.getAttribute('content')) ||
+    '';
+
+  const image =
+    extractImageUrl(doc.querySelector('[itemprop="image"]')?.getAttribute('src'), sourceUrl) ||
+    extractImageUrl(doc.querySelector('meta[property="og:image"]')?.getAttribute('content'), sourceUrl);
+
+  let ingredients = Array.from(doc.querySelectorAll('[itemprop="recipeIngredient"], [itemprop="ingredients"], .wprm-recipe-ingredient, .tasty-recipes-ingredients li, .recipe-ingredients li'))
+    .map((el) => cleanText(el.textContent))
+    .filter(Boolean);
+
+  let instructions = Array.from(doc.querySelectorAll('[itemprop="recipeInstructions"] li, [itemprop="recipeInstructions"] p, .wprm-recipe-instruction-text, .tasty-recipes-instructions li, .recipe-instructions li'))
+    .map((el) => cleanText(el.textContent).replace(/^(?:step\s*\d+[:.)]?|\d+[:.)])\s*/i, ''))
+    .filter(Boolean);
+
+  // Heading-based fallback inside HTML
+  if (ingredients.length === 0 || instructions.length === 0) {
+    const headings = Array.from(doc.querySelectorAll('h1, h2, h3, h4'));
+    for (const heading of headings) {
+      const text = cleanText(heading.textContent).toLowerCase();
+      let sibling = heading.nextElementSibling;
+      while (sibling && !/^H[1-4]$/.test(sibling.tagName)) {
+        if (ingredients.length === 0 && /\bingredient/i.test(text)) {
+          const items = Array.from(sibling.querySelectorAll('li'));
+          if (items.length) {
+            ingredients = items.map((li) => cleanText(li.textContent)).filter(Boolean);
+            break;
+          }
+        }
+        if (instructions.length === 0 && /\b(instruction|direction|method|preparation|steps)\b/i.test(text)) {
+          const items = Array.from(sibling.querySelectorAll('li, p'));
+          if (items.length) {
+            instructions = items
+              .map((el) => cleanText(el.textContent).replace(/^(?:step\s*\d+[:.)]?|\d+[:.)])\s*/i, ''))
+              .filter(Boolean);
+            break;
+          }
+        }
+        sibling = sibling.nextElementSibling;
+      }
+    }
+  }
+
+  // If HTML has minimal structure, treat body text with plain text parser
+  if (ingredients.length === 0 && instructions.length === 0) {
+    const bodyText = doc.body?.innerText || doc.body?.textContent || '';
+    if (bodyText.trim()) {
+      const textParsed = parseRecipeFromPlainText(bodyText);
+      return {
+        ...textParsed,
+        parserUsed: 'HTML Text Fallback',
+        title: title !== 'Imported Recipe' ? title : textParsed.title,
+        summary: summary || textParsed.summary,
+        image: image || textParsed.image,
+        sourceUrl: sanitizeUrl(sourceUrl),
+      };
+    }
+  }
+
+  return {
+    parserUsed: 'HTML Microdata/DOM',
+    title,
+    summary: summary.slice(0, 260),
+    image,
+    prepTime: parseIsoDurationToMinutes(doc.querySelector('[itemprop="prepTime"]')?.getAttribute('datetime') || ''),
+    cookTime: parseIsoDurationToMinutes(doc.querySelector('[itemprop="cookTime"]')?.getAttribute('datetime') || ''),
+    servings: parseServingsCount(doc.querySelector('[itemprop="recipeYield"]')?.textContent || ''),
+    tags: [],
+    ingredients,
+    instructions,
+    sourceUrl: sanitizeUrl(sourceUrl),
+    notes: '',
+  };
+}
+
+function looksLikeIngredientLine(line) {
+  const cleaned = line.replace(/^[-*•☐✓✔]\s*/, '').trim();
+  if (!cleaned || cleaned.length > 130) return false;
+  if (/^(?:\d+(?:\.\d+)?|\d+\s*\/\s*\d+|[¼½¾⅐⅑⅒⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞])/.test(cleaned)) {
+    return true;
+  }
+  if (/^(?:a\s+pinch\s+of|pinch\s+of|salt\s+and\s+pepper|to\s+taste)/i.test(cleaned)) {
+    return true;
+  }
+  return false;
+}
+
+export function parseRecipeFromPlainText(rawText) {
+  const lines = String(rawText ?? '')
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  let title = '';
+  let summary = '';
+  let prepTime = 0;
+  let cookTime = 0;
+  let servings = 4;
+  let tags = [];
+  const ingredients = [];
+  const instructions = [];
+
+  let section = 'header';
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+
+    // Check explicit metadata prefixes
+    const titleMeta = line.match(/^(?:title|recipe)\s*:\s*(.+)$/i);
+    if (titleMeta && !title) {
+      title = titleMeta[1].trim();
+      continue;
+    }
+    const prepMeta = line.match(/^prep(?:\s*time)?\s*:\s*(.+)$/i);
+    if (prepMeta) {
+      prepTime = parseIsoDurationToMinutes(prepMeta[1]) || prepTime;
+      continue;
+    }
+    const cookMeta = line.match(/^cook(?:\s*time)?\s*:\s*(.+)$/i);
+    if (cookMeta) {
+      cookTime = parseIsoDurationToMinutes(cookMeta[1]) || cookTime;
+      continue;
+    }
+    const totalMeta = line.match(/^total(?:\s*time)?\s*:\s*(.+)$/i);
+    if (totalMeta && !cookTime && !prepTime) {
+      cookTime = parseIsoDurationToMinutes(totalMeta[1]);
+      continue;
+    }
+    const servMeta = line.match(/^(?:servings|serves|yield)\s*:\s*(.+)$/i);
+    if (servMeta) {
+      servings = parseServingsCount(servMeta[1]);
+      continue;
+    }
+    const tagsMeta = line.match(/^(?:tags|category|categories)\s*:\s*(.+)$/i);
+    if (tagsMeta) {
+      tags = tagsMeta[1].split(/[,;|]/).map((t) => t.trim()).filter(Boolean).slice(0, 6);
+      continue;
+    }
+
+    // Check section headers
+    if (/^(?:ingredients?|what you(?:'ll)? need|shopping list)\s*:?$/i.test(line)) {
+      section = 'ingredients';
+      continue;
+    }
+    if (/^(?:instructions?|directions?|method|preparation|steps?|how to make it)\s*:?$/i.test(line)) {
+      section = 'instructions';
+      continue;
+    }
+    if (/^(?:notes?|tips?)\s*:?$/i.test(line)) {
+      section = 'notes';
+      continue;
+    }
+
+    if (section === 'header') {
+      if (!title) {
+        title = line.replace(/^#+\s*/, '').trim();
+        continue;
+      }
+      if (/^\d+[.)]\s+/.test(line) || /^step\s+\d+/i.test(line)) {
+        section = 'instructions';
+      } else if (looksLikeIngredientLine(line) || /^[-*•☐]\s+/.test(line)) {
+        section = 'ingredients';
+      } else if (!summary && line.length > 20 && line.length < 240) {
+        summary = line;
+        continue;
+      } else {
+        section = 'ingredients';
+      }
+    }
+
+    if (section === 'ingredients') {
+      // Detect transition from ingredients into numbered instructions if no explicit header was given
+      if (/^(?:step\s*\d+[:.)]?|\d+[.)])\s+/i.test(line) && line.length > 25) {
+        section = 'instructions';
+      } else if (/^[A-Z].{45,}[.!?]$/.test(line) && !looksLikeIngredientLine(line)) {
+        section = 'instructions';
+      } else {
+        const cleanedIng = line.replace(/^[-*•☐✓✔]\s*/, '').trim();
+        // Skip sub-headings like "For the sauce:" unless informative, or keep cleanly?
+        if (cleanedIng && !/^for\s+the\s+.+:$/i.test(cleanedIng)) {
+          ingredients.push(cleanedIng);
+        }
+        continue;
+      }
+    }
+
+    if (section === 'instructions') {
+      const cleanedStep = line
+        .replace(/^(?:step\s*\d+[:.)]?|\d+[.)]|[-*•])\s*/i, '')
+        .trim();
+      if (cleanedStep) instructions.push(cleanedStep);
+    }
+  }
+
+  return {
+    parserUsed: 'Plain Text Parser',
+    title: title || 'Imported Recipe',
+    summary,
+    image: '',
+    prepTime,
+    cookTime,
+    servings,
+    tags,
+    ingredients,
+    instructions,
+    sourceUrl: '',
+    notes: '',
+  };
+}
+
+function buildCorsProxyUrl(proxyTemplate, targetUrl) {
+  const encoded = encodeURIComponent(targetUrl);
+  const template = String(proxyTemplate || '').trim();
+  if (!template) return '';
+  if (template.includes('{url}')) {
+    return template.replace('{url}', encoded);
+  }
+  if (template.endsWith('=') || template.endsWith('?')) {
+    return `${template}${encoded}`;
+  }
+  return `${template}${template.includes('?') ? '&' : '?'}url=${encoded}`;
+}
+
+async function fetchWithTimeout(url, timeoutMs = 10000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { signal: controller.signal });
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}`);
+    }
+    return await res.text();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function fetchAndParseRecipeUrl(url, corsProxyTemplate) {
+  const safeUrl = sanitizeUrl(url);
+  if (!safeUrl || (!safeUrl.startsWith('http://') && !safeUrl.startsWith('https://'))) {
+    throw new Error('Please enter a valid http:// or https:// recipe URL.');
+  }
+
+  // 1. Direct fetch attempt first
+  try {
+    const html = await fetchWithTimeout(safeUrl, 7000);
+    const parsed = parseRecipeFromHtml(html, safeUrl);
+    return { recipe: parsed, transport: 'Direct fetch' };
+  } catch (directErr) {
+    // 2. Fallback to configurable CORS proxy
+    const proxyUrl = buildCorsProxyUrl(corsProxyTemplate, safeUrl);
+    if (!proxyUrl) {
+      throw new Error(`Direct fetch blocked (${directErr.message}) and no CORS proxy is configured.`);
+    }
+
+    try {
+      const html = await fetchWithTimeout(proxyUrl, 12000);
+      const parsed = parseRecipeFromHtml(html, safeUrl);
+      return { recipe: parsed, transport: 'CORS proxy' };
+    } catch (proxyErr) {
+      throw new Error(
+        `Could not fetch page directly or via CORS proxy (${proxyErr.message}). Paste the page HTML or recipe text below instead.`
+      );
+    }
+  }
+}

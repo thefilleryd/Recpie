@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="auto">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hearth — Personal Recipe Book</title>
+  <meta name="description" content="A fast, distraction-free personal recipe book designed for cooking in the kitchen and hosting on GitHub Pages.">
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
+  <link rel="stylesheet" href="./styles/main.css">
+</head>
+<body>
+  <a class="skip-link" href="#mainContent">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="#/" class="brand" id="brandHomeLink" aria-label="Hearth Recipe Book Home">
+        <img src="./assets/favicon.svg" alt="" class="brand-icon" width="34" height="34">
+        <span class="brand-text">
+          <span class="brand-name">Hearth</span>
+          <span class="brand-sub">Personal Recipe Book</span>
+        </span>
+      </a>
+
+      <nav class="header-actions" aria-label="Primary actions">
+        <button type="button" class="btn btn-primary" id="openAddModalBtn">
+          <span aria-hidden="true">+</span> Add Recipe
+        </button>
+        <button type="button" class="btn btn-secondary hidden" id="headerSyncBtn" title="Commit updated recipes.json to GitHub">
+          <span class="sync-dot" aria-hidden="true"></span>
+          <span class="btn-label">Sync to GitHub</span>
+        </button>
+        <button type="button" class="btn btn-ghost" id="openSettingsBtn" aria-label="Settings and Backup">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"></path>
+          </svg>
+          <span class="hide-sm">Settings</span>
+        </button>
+        <button type="button" class="btn btn-ghost icon-only" id="themeToggleBtn" aria-label="Toggle color theme" title="Toggle Light / Dark / Auto theme">
+          <span id="themeIcon" aria-hidden="true">◐</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="mainContent" class="main-content" tabindex="-1">
+    <!-- Dynamic showcase or cooking view rendered here -->
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>Static GitHub Pages Recipe Book · Data stored locally in your browser &amp; merged with <code>./recipes.json</code>.</p>
+    </div>
+  </footer>
+
+  <!-- Add / Import / Edit Recipe Modal -->
+  <div class="modal-backdrop hidden" id="recipeModalBackdrop" role="presentation">
+    <div class="modal modal-lg" id="recipeModal" role="dialog" aria-modal="true" aria-labelledby="recipeModalTitle">
+      <div class="modal-header">
+        <h2 id="recipeModalTitle">Add Recipe</h2>
+        <button type="button" class="btn btn-ghost icon-only modal-close" data-close-modal="recipeModal" aria-label="Close dialog">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Import Tabs (shown when adding a recipe) -->
+        <div id="importSection" class="import-section">
+          <div class="tab-bar" role="tablist" aria-label="Recipe input method">
+            <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-import-tab="url">Import from Link</button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-import-tab="text">Import from Plain Text</button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-import-tab="scratch">Write from Scratch</button>
+          </div>
+
+          <!-- URL Import Panel -->
+          <div class="tab-panel" id="tabPanelUrl" role="tabpanel">
+            <label class="field-label" for="importUrlInput">Recipe Web Page URL</label>
+            <div class="inline-input-group">
+              <input type="url" id="importUrlInput" class="input" placeholder="https://example.com/recipes/lemon-pasta">
+              <button type="button" class="btn btn-primary" id="fetchUrlBtn">Fetch &amp; Parse</button>
+            </div>
+            <p class="field-help">Tries direct fetch first, then falls back to your configured CORS proxy. Prioritizes JSON-LD schema with HTML fallback.</p>
+
+            <div id="duplicateUrlWarning" class="alert alert-warning hidden" role="status">
+              <span id="duplicateUrlText"></span>
+              <button type="button" class="btn btn-sm btn-secondary" id="openDuplicateRecipeBtn">View Saved Recipe</button>
+            </div>
+
+            <div id="urlImportStatus" class="alert hidden" role="status"></div>
+
+            <details class="fallback-details" id="pasteHtmlFallbackDetails">
+              <summary>Site blocked automated requests? Paste page HTML or text directly</summary>
+              <div class="fallback-inner">
+                <label class="field-label" for="pasteHtmlInput">Paste Page HTML Source or Copied Page Text</label>
+                <textarea id="pasteHtmlInput" class="textarea" rows="5" placeholder="Paste either the page's HTML (View Page Source) or copied recipe text here..."></textarea>
+                <div class="fallback-actions">
+                  <button type="button" class="btn btn-secondary" id="parsePastedHtmlBtn">Parse Pasted Content</button>
+                </div>
+              </div>
+            </details>
+          </div>
+
+          <!-- Plain Text Import Panel -->
+          <div class="tab-panel hidden" id="tabPanelText" role="tabpanel">
+            <label class="field-label" for="importPlainTextInput">Paste Unstructured Recipe Text</label>
+            <textarea id="importPlainTextInput" class="textarea" rows="7" placeholder="Paste a recipe from notes, blogs, or messages...&#10;&#10;Example:&#10;Crispy Garlic Potatoes&#10;Prep time: 10 min | Servings: 4&#10;Ingredients:&#10;- 1.5 lb baby potatoes&#10;- 2 tbsp olive oil&#10;Instructions:&#10;1. Toss potatoes with oil and salt.&#10;2. Roast at 425°F for 25 minutes."></textarea>
+            <div class="inline-actions">
+              <button type="button" class="btn btn-primary" id="parsePlainTextBtn">Parse Text into Form</button>
+            </div>
+          </div>
+
+          <!-- Scratch hint -->
+          <div class="tab-panel hidden" id="tabPanelScratch" role="tabpanel">
+            <p class="field-help">Fill out the recipe details below directly.</p>
+          </div>
+        </div>
+
+        <div id="parseSuccessBanner" class="alert alert-success hidden" role="status"></div>
+
+        <!-- Editable Review & Save Form -->
+        <form id="recipeForm" class="recipe-form" novalidate>
+          <input type="hidden" id="formRecipeId">
+
+          <div class="form-grid">
+            <div class="field col-span-2">
+              <label class="field-label" for="formTitle">Title <span aria-hidden="true">*</span></label>
+              <input type="text" id="formTitle" class="input" required placeholder="e.g., Roasted Tomato Soup">
+            </div>
+
+            <div class="field col-span-2">
+              <label class="field-label" for="formSummary">Short Summary</label>
+              <input type="text" id="formSummary" class="input" placeholder="A one-sentence description shown on the recipe card">
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="formPrepTime">Prep Time (minutes)</label>
+              <input type="number" id="formPrepTime" class="input" min="0" step="1" placeholder="15">
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="formCookTime">Cook Time (minutes)</label>
+              <input type="number" id="formCookTime" class="input" min="0" step="1" placeholder="25">
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="formServings">Servings <span aria-hidden="true">*</span></label>
+              <input type="number" id="formServings" class="input" min="1" step="1" value="4" required>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="formTags">Tags (comma-separated)</label>
+              <input type="text" id="formTags" class="input" placeholder="Quick Meals, Vegetarian, Dinner">
+            </div>
+
+            <div class="field col-span-2">
+              <label class="field-label" for="formImage">Image URL (optional)</label>
+              <input type="text" id="formImage" class="input" placeholder="https://... or ./assets/recipes/placeholder.svg">
+            </div>
+
+            <div class="field col-span-2">
+              <label class="field-label" for="formIngredients">Ingredients (one per line) <span aria-hidden="true">*</span></label>
+              <textarea id="formIngredients" class="textarea mono-sm" rows="7" required placeholder="2 tbsp olive oil&#10;3 cloves garlic, minced&#10;400 g crushed tomatoes"></textarea>
+            </div>
+
+            <div class="field col-span-2">
+              <label class="field-label" for="formInstructions">Step-by-Step Instructions (one step per line) <span aria-hidden="true">*</span></label>
+              <textarea id="formInstructions" class="textarea" rows="7" required placeholder="Warm olive oil in a skillet over medium heat.&#10;Add garlic and sauté for 1 minute until fragrant."></textarea>
+            </div>
+
+            <div class="field col-span-2">
+              <label class="field-label" for="formSourceUrl">Source URL (optional)</label>
+              <input type="url" id="formSourceUrl" class="input" placeholder="https://...">
+            </div>
+
+            <div class="field col-span-2">
+              <label class="field-label" for="formNotes">Personal Notes (optional)</label>
+              <textarea id="formNotes" class="textarea" rows="3" placeholder="Seasoning tweaks, substitutions, or serving suggestions..."></textarea>
+            </div>
+          </div>
+
+          <div id="formValidationError" class="alert alert-danger hidden" role="alert"></div>
+
+          <div class="modal-footer">
+            <button type="button" class="btn btn-ghost" data-close-modal="recipeModal">Cancel</button>
+            <button type="submit" class="btn btn-primary" id="saveRecipeBtn">Save Recipe</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings, Backup & GitHub Sync Modal -->
+  <div class="modal-backdrop hidden" id="settingsModalBackdrop" role="presentation">
+    <div class="modal" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+      <div class="modal-header">
+        <h2 id="settingsModalTitle">Settings, Backup &amp; GitHub Sync</h2>
+        <button type="button" class="btn btn-ghost icon-only modal-close" data-close-modal="settingsModal" aria-label="Close settings">✕</button>
+      </div>
+
+      <div class="modal-body settings-body">
+        <section class="settings-section">
+          <h3>Appearance</h3>
+          <div class="field">
+            <label class="field-label" for="settingTheme">Theme Mode</label>
+            <select id="settingTheme" class="input">
+              <option value="auto">Auto (Match Device)</option>
+              <option value="light">Light Mode</option>
+              <option value="dark">Dark Mode</option>
+            </select>
+          </div>
+        </section>
+
+        <section class="settings-section">
+          <h3>JSON Backup &amp; Restore</h3>
+          <p class="field-help">Export your merged cookbook as <code>recipes.json</code> or import a backup file.</p>
+          <div class="button-row">
+            <button type="button" class="btn btn-secondary" id="exportJsonBtn">Export recipes.json</button>
+            <label class="btn btn-secondary file-btn">
+              Import JSON
+              <input type="file" id="importJsonInput" accept=".json,application/json" class="sr-only">
+            </label>
+            <button type="button" class="btn btn-ghost" id="restoreStartersBtn">Restore Starter Recipes</button>
+          </div>
+          <div id="backupStatus" class="alert hidden" role="status"></div>
+        </section>
+
+        <section class="settings-section">
+          <h3>URL Import CORS Proxy</h3>
+          <div class="field">
+            <label class="field-label" for="settingCorsProxy">CORS Proxy Template</label>
+            <input type="text" id="settingCorsProxy" class="input" placeholder="https://api.allorigins.win/raw?url={url}">
+            <p class="field-help">Used only if a recipe website blocks direct browser requests. Use <code>{url}</code> as the placeholder.</p>
+          </div>
+        </section>
+
+        <section class="settings-section">
+          <h3>Direct GitHub Pages Sync (Optional)</h3>
+          <p class="field-help">Commit updated <code>recipes.json</code> directly to your repository via the GitHub Contents API. Your token is stored only in this browser's <code>localStorage</code>.</p>
+
+          <div class="form-grid">
+            <div class="field col-span-2">
+              <label class="field-label" for="settingGithubRepo">GitHub Repository (<code>owner/repo</code>)</label>
+              <input type="text" id="settingGithubRepo" class="input" placeholder="username/my-recipes">
+            </div>
+            <div class="field">
+              <label class="field-label" for="settingGithubBranch">Branch</label>
+              <input type="text" id="settingGithubBranch" class="input" placeholder="main">
+            </div>
+            <div class="field">
+              <label class="field-label" for="settingGithubPath">File Path</label>
+              <input type="text" id="settingGithubPath" class="input" placeholder="recipes.json">
+            </div>
+            <div class="field col-span-2">
+              <label class="field-label" for="settingGithubToken">Fine-Grained Personal Access Token (Contents: Read &amp; Write)</label>
+              <div class="inline-input-group">
+                <input type="password" id="settingGithubToken" class="input" autocomplete="off" placeholder="github_pat_...">
+                <button type="button" class="btn btn-ghost" id="toggleTokenVisibilityBtn">Show</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="button-row" style="margin-top: 0.75rem;">
+            <button type="button" class="btn btn-secondary" id="saveSettingsBtn">Save Settings</button>
+            <button type="button" class="btn btn-primary" id="syncGithubNowBtn">Sync to GitHub</button>
+          </div>
+          <div id="githubSyncStatus" class="alert hidden" role="status"></div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- Accessible Confirmation Modal -->
+  <div class="modal-backdrop hidden" id="confirmModalBackdrop" role="presentation">
+    <div class="modal modal-sm" id="confirmModal" role="alertdialog" aria-modal="true" aria-labelledby="confirmModalTitle" aria-describedby="confirmModalDesc">
+      <div class="modal-header">
+        <h2 id="confirmModalTitle">Confirm Action</h2>
+        <button type="button" class="btn btn-ghost icon-only modal-close" data-close-modal="confirmModal" aria-label="Close confirmation">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="confirmModalDesc"></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" id="confirmCancelBtn">Cancel</button>
+        <button type="button" class="btn btn-danger" id="confirmProceedBtn">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast notifications -->
+  <div id="toastRegion" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
