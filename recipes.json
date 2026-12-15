@@ -1,6 +1,7 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-15T19:39:09.740Z",
+  "updatedAt": "2026-12-15T19:50:49.396Z",
+  "publicReadOnly": false,
   "recipes": [
     {
       "id": "picklade-gr-nsaker-eller-r-dl-k-u3hhf",
@@ -34,7 +35,8 @@
       "sourceUrl": "",
       "notes": "",
       "favorite": false,
-      "isStarter": false
+      "isStarter": false,
+      "updatedAt": "2026-12-15T19:38:58.610Z"
     },
     {
       "id": "frallor-i-l-ngpanna-3ntin",
@@ -74,7 +76,8 @@
       "sourceUrl": "https://fiasfika.com/frallor-i-langpanna/",
       "notes": "",
       "favorite": false,
-      "isStarter": false
+      "isStarter": false,
+      "updatedAt": "2026-12-15T18:51:20.332Z"
     },
     {
       "id": "asian-style-sirloin-and-noodle-stir--rml01",
@@ -107,7 +110,8 @@
       "sourceUrl": "",
       "notes": "",
       "favorite": false,
-      "isStarter": false
+      "isStarter": false,
+      "updatedAt": "2026-12-15T18:50:14.817Z"
     },
     {
       "id": "kladdig-kladdkaka-8y0k2",
@@ -142,7 +146,8 @@
       "sourceUrl": "https://www.arla.se/recept/kladdig-kladdkaka/",
       "notes": "Tips: Grädda i ugn tills smeten inte fastnar på potatissticka",
       "favorite": false,
-      "isStarter": false
+      "isStarter": false,
+      "updatedAt": "2026-12-15T18:46:48.145Z"
     },
     {
       "id": "l-ttbakade-morotsfrallor-23urn",
@@ -176,7 +181,8 @@
       "sourceUrl": "https://recept.se/recept/lattbakade-morotsfrallor-med-ost",
       "notes": "",
       "favorite": false,
-      "isStarter": false
+      "isStarter": false,
+      "updatedAt": "2026-12-15T18:41:03.739Z"
     }
   ]
 }
