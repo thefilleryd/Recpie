@@ -1,193 +1,148 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-15T18:00:00.000Z",
-  "publicReadOnly": false,
+  "updatedAt": "2026-12-15T19:15:04.879Z",
   "recipes": [
     {
-      "id": "starter-lemon-herb-chicken",
-      "title": "One-Pan Lemon Garlic Herb Chicken",
-      "summary": "Juicy pan-seared chicken thighs simmered with bright lemon, smashed garlic, and fresh thyme in 30 minutes.",
-      "image": "./assets/recipes/lemon-herb-chicken.svg",
-      "prepTime": 10,
-      "cookTime": 20,
-      "servings": 4,
-      "tags": ["Quick Meals", "Dinner", "Gluten-Free"],
-      "ingredients": [
-        "1.5 lb boneless skinless chicken thighs",
-        "2 tbsp olive oil",
-        "4 cloves garlic, smashed",
-        "1 lemon, juiced and zested",
-        "0.5 cup chicken broth",
-        "1 tbsp unsalted butter",
-        "4 sprigs fresh thyme",
-        "1 tsp kosher salt",
-        "0.5 tsp freshly cracked black pepper"
-      ],
-      "instructions": [
-        "Pat the chicken thighs completely dry with paper towels and season both sides evenly with salt and black pepper.",
-        "Heat olive oil in a large skillet over medium-high heat until shimmering. Place chicken smooth-side down and sear undisturbed for 5 to 6 minutes until deeply golden.",
-        "Flip the chicken, add smashed garlic and thyme sprigs around the pan, and cook for another 4 minutes.",
-        "Pour in the chicken broth and lemon juice, scraping up the browned bits from the bottom of the skillet with a wooden spoon.",
-        "Simmer for 4 to 5 minutes until the sauce reduces slightly and chicken reaches 165°F (74°C). Remove from heat and swirl in butter and lemon zest before serving."
-      ],
-      "sourceUrl": "",
-      "notes": "Great served over steamed rice or crusty sourdough to soak up the pan sauce.",
-      "isStarter": true
-    },
-    {
-      "id": "starter-crispy-garlic-miso-noodles",
-      "title": "15-Minute Garlic Miso Noodles",
-      "summary": "Savory-umami noodles tossed in browned garlic, white miso, sesame oil, and chili crisp.",
-      "image": "./assets/recipes/garlic-miso-noodles.svg",
-      "prepTime": 5,
+      "id": "frallor-i-l-ngpanna-3ntin",
+      "title": "Frallor i långpanna",
+      "summary": "Att baka i bröd i långpanna är tacksamt. Genom att baka frallor i långpanna med vallmofrön får du ett bröd som är lätt att laga md få ingredienser. Det är saftigt som tusan och dessutom älskar barnen det. Win win!",
+      "image": "https://fiasfika.com/wp-content/uploads/2020/01/Uten-navn-1-e1580209909432.jpg",
+      "prepTime": 70,
       "cookTime": 10,
-      "servings": 2,
-      "tags": ["Quick Meals", "Vegetarian", "Dinner"],
+      "servings": 12,
+      "tags": [
+        "Alla recept",
+        "Bakning",
+        "Bröd i långpanna",
+        "Bröd och frallor",
+        "Frallor",
+        "Baka i långpanna"
+      ],
       "ingredients": [
-        "200 g ramen or udon noodles",
-        "2 tbsp white miso paste",
-        "1.5 tbsp soy sauce",
-        "1 tbsp toasted sesame oil",
-        "1 tbsp neutral cooking oil",
-        "5 cloves garlic, thinly sliced",
-        "2 scallions, thinly sliced",
-        "1 tsp honey or maple syrup",
-        "0.25 cup reserved noodle cooking water",
-        "1 tsp chili crisp (optional)"
+        "25 gram jäst eller en halv påse torrjäst",
+        "1,5 dl mjölk",
+        "1,5 dl vatten",
+        "1 msk honung",
+        "7 dl vetemjöl",
+        "1 tsk salt",
+        "50 gram rumsvarmt smör",
+        "1 ägg uppvispat med lite vatten",
+        "Vallmofrön"
       ],
       "instructions": [
-        "Bring a medium pot of water to a boil and cook noodles according to package directions until al dente. Reserve 1/4 cup of the starchy cooking water before draining.",
-        "In a small bowl, whisk together the white miso paste, soy sauce, toasted sesame oil, and honey until smooth.",
-        "In a wide skillet over medium-low heat, warm the neutral oil and gently fry the sliced garlic for 2 minutes until pale gold and fragrant, taking care not to burn it.",
-        "Add the drained noodles, miso mixture, and reserved cooking water to the skillet. Toss vigorously over low heat for 1 minute until glossy and emulsified.",
-        "Divide into bowls and finish with sliced scallions and a spoonful of chili crisp."
+        "Smula jästen i en bunke. Värm upp mjölk och vatten til det är fingervarmt.",
+        "Lös upp jästen i vätskan och tillsätt sedan honung, salt och mjöl. Låt bakmaskinen knåda degen en liten stund för att sedan tillsätta smöret. Arbeta degen i ca 10 minuter tills den har blivit smidig och släpper ifrån kanterna i bunken.",
+        "Täck bunken med en kökshandduk och jäs i ca 30 minuter.",
+        "Ta upp degen på ett mjölat bakbord och dela upp den i 12 lika stora delar. Rulla degen till runda bullar och sätt de tätt tillsammans på bakplåten. Täck över med kökshandduken och låt bullarna jäsa i ytterligare 30 minuter. Sätt samtidigt ugnen på 250 grader.",
+        "Pensla bullarna med ägget och strö på frön.",
+        "Baka frallorna mitt i ugnen i ca 10 minuter tills de fått en fin gyllen färg och låt dem svalna på galler.Servera frallorna med smör och en god ost. Frallor i långpanna är perfekt som tillbehör till en soppa eller gryta. Eller helt enkelt bara som de är!"
       ],
-      "sourceUrl": "",
-      "notes": "Add a handful of baby spinach or a jammy soft-boiled egg on top for extra protein.",
-      "isStarter": true
+      "sourceUrl": "https://fiasfika.com/frallor-i-langpanna/",
+      "notes": "",
+      "favorite": false,
+      "isStarter": false
     },
     {
-      "id": "starter-smoky-shakshuka",
-      "title": "Smoky Skillet Shakshuka",
-      "summary": "Eggs gently poached in a spiced tomato, bell pepper, and cumin sauce topped with crumbled feta.",
-      "image": "./assets/recipes/shakshuka.svg",
-      "prepTime": 10,
-      "cookTime": 20,
-      "servings": 3,
-      "tags": ["Vegetarian", "Breakfast", "Quick Meals", "Gluten-Free"],
-      "ingredients": [
-        "2 tbsp extra-virgin olive oil",
-        "1 medium yellow onion, diced",
-        "1 red bell pepper, diced",
-        "3 cloves garlic, minced",
-        "1 tsp ground cumin",
-        "1 tsp smoked paprika",
-        "400 g crushed tomatoes (1 can)",
-        "4 large eggs",
-        "60 g feta cheese, crumbled",
-        "0.5 tsp kosher salt",
-        "2 tbsp fresh cilantro or parsley, chopped"
-      ],
-      "instructions": [
-        "Warm olive oil in a heavy skillet over medium heat. Add diced onion and red bell pepper with a pinch of salt and cook for 7 minutes until softened.",
-        "Stir in minced garlic, cumin, and smoked paprika. Cook for 1 minute until aromatic.",
-        "Pour in the crushed tomatoes and remaining salt. Simmer uncovered for 8 minutes until thickened enough to hold a trail when stirred.",
-        "Use the back of a spoon to make 4 shallow wells in the sauce and crack an egg into each well.",
-        "Cover the skillet and cook on medium-low heat for 5 to 7 minutes until egg whites are set and yolks are still runny. Scatter crumbled feta and fresh herbs over top."
-      ],
-      "sourceUrl": "",
-      "notes": "Serve straight from the skillet with warm pita or toasted country bread.",
-      "isStarter": true
-    },
-    {
-      "id": "starter-rosemary-focaccia",
-      "title": "Crispy Sea Salt & Rosemary Focaccia",
-      "summary": "Airy, dimpled olive-oil bread with a golden crisp bottom crust and fragrant rosemary needles.",
-      "image": "./assets/recipes/sourdough-focaccia.svg",
-      "prepTime": 25,
-      "cookTime": 25,
-      "servings": 8,
-      "tags": ["Baking", "Vegetarian", "Vegan"],
-      "ingredients": [
-        "500 g bread flour",
-        "400 ml warm water",
-        "7 g instant dry yeast (2.25 tsp)",
-        "10 g fine sea salt (2 tsp)",
-        "4 tbsp extra-virgin olive oil, divided",
-        "1 tbsp fresh rosemary needles",
-        "1 tsp flaky sea salt for topping"
-      ],
-      "instructions": [
-        "Whisk bread flour, instant yeast, and fine sea salt in a large mixing bowl. Pour in warm water and 2 tablespoons olive oil, stirring until a shaggy, sticky dough forms.",
-        "Cover the bowl and rest at room temperature for 20 minutes, then perform a set of gentle stretch-and-folds around the bowl. Cover and let rise for 1.5 hours until doubled and bubbly.",
-        "Coat a 9x13-inch (23x33 cm) baking pan generously with 1 tablespoon olive oil. Gently ease the dough into the pan, cover, and proof for 45 minutes until puffy.",
-        "Preheat your oven to 425°F (220°C). Drizzle the remaining tablespoon of olive oil over the dough, wet your fingertips, and press straight down all over to create deep dimples.",
-        "Scatter fresh rosemary and flaky sea salt across the surface. Bake for 22 to 25 minutes until deeply golden brown on top and crisp underneath."
-      ],
-      "sourceUrl": "",
-      "notes": "For even deeper flavor, chill the dough overnight in the fridge before panning.",
-      "isStarter": true
-    },
-    {
-      "id": "starter-brown-butter-cookies",
-      "title": "Brown Butter Chocolate Chip Cookies",
-      "summary": "Chewy centers, crisp toffee edges, and nutty browned butter loaded with dark chocolate chunks.",
-      "image": "./assets/recipes/brown-butter-cookies.svg",
-      "prepTime": 20,
-      "cookTime": 12,
-      "servings": 16,
-      "tags": ["Baking", "Dessert", "Vegetarian"],
-      "ingredients": [
-        "0.5 cup unsalted butter (113 g)",
-        "0.75 cup packed dark brown sugar",
-        "0.25 cup granulated sugar",
-        "1 large egg, room temperature",
-        "1.5 tsp pure vanilla extract",
-        "1.25 cups all-purpose flour (160 g)",
-        "0.5 tsp baking soda",
-        "0.5 tsp kosher salt",
-        "170 g dark chocolate, roughly chopped",
-        "0.5 tsp flaky sea salt for finishing"
-      ],
-      "instructions": [
-        "Melt the butter in a light-colored saucepan over medium heat, swirling occasionally for 4 to 5 minutes until it foams and brown toasted milk solids form at the bottom. Pour into a mixing bowl (scrape in all the brown bits) and cool for 10 minutes.",
-        "Whisk brown sugar and granulated sugar into the cooled brown butter, then beat in the egg and vanilla extract for 45 seconds until smooth and glossy.",
-        "Fold in the all-purpose flour, baking soda, and kosher salt with a spatula until just a few streaks of flour remain, then fold in the chopped dark chocolate.",
-        "Scoop 2-tablespoon mounds onto a parchment-lined baking sheet (chill 30 minutes if time permits) and preheat oven to 350°F (175°C).",
-        "Bake for 10 to 12 minutes until the edges are golden brown and centers still look slightly soft. Sprinkle with flaky sea salt immediately and cool on the sheet for 5 minutes."
-      ],
-      "sourceUrl": "",
-      "notes": "Chilling the dough for 30 minutes prevents excessive spreading and intensifies the caramel flavor.",
-      "isStarter": true
-    },
-    {
-      "id": "starter-blueberry-overnight-oats",
-      "title": "Blueberry Chia Overnight Oats",
-      "summary": "Creamy no-cook oats layered with chia seeds, Greek yogurt, maple syrup, and sweet blueberries.",
-      "image": "./assets/recipes/overnight-oats.svg",
-      "prepTime": 5,
+      "id": "asian-style-sirloin-and-noodle-stir--rml01",
+      "title": "Asian-style sirloin and noodle stir-fry",
+      "summary": "",
+      "image": "",
+      "prepTime": 0,
       "cookTime": 0,
-      "servings": 1,
-      "tags": ["Breakfast", "Quick Meals", "Vegetarian"],
+      "servings": 4,
+      "tags": [],
       "ingredients": [
-        "0.5 cup rolled oats",
-        "0.5 cup milk or oat milk",
-        "0.25 cup plain Greek yogurt",
-        "1 tbsp chia seeds",
-        "1 tbsp pure maple syrup",
-        "0.5 tsp vanilla extract",
-        "0.5 cup fresh or frozen blueberries",
-        "1 pinch kosher salt"
+        "Beef: 400g (3/4 to 1 lb) top sirloin or flank steak, sliced thinly against the grain",
+        "Noodles: 400g cooked lo mein, ramen, or flat rice noodles",
+        "Beef Marinade: 1 tbsp soy sauce, 1 tbsp Shaoxing wine (or dry sherry), 1/2 tsp baking soda, and 2 tsp cornflour/cornstarch",
+        "Stir-Fry Sauce: 1/4 cup soy sauce, 3 tbsp oyster sauce, 2–3 tbsp brown sugar, 2 tbsp chicken stock or water, and 1 tbsp rice vinegar or Shaoxing wine",
+        "Aromatics & Veggies: 3 minced garlic cloves, 1 tbsp freshly grated ginger, 1 sliced onion or shallot, and sliced green onions/scallions",
+        "Cooking Oil: 2 tbsp vegetable or high-heat oil",
+        "Step-by-Step Instructions"
       ],
       "instructions": [
-        "In a jar or lidded container, stir together the rolled oats, milk, Greek yogurt, chia seeds, maple syrup, vanilla extract, and a pinch of salt.",
-        "Fold in most of the blueberries, reserving a few for topping.",
-        "Seal and refrigerate for at least 4 hours or overnight until thick and creamy.",
-        "Give the oats a stir in the morning, top with the remaining blueberries, and enjoy cold or gently warmed."
+        "Velvet the Beef: Toss the thinly sliced sirloin with the soy sauce, Shaoxing wine, baking soda, and cornflour. Let it sit for 10 to 15 minutes to tenderize.",
+        "Mix the Sauce: Whisk together the soy sauce, oyster sauce, brown sugar, stock (or water), and rice vinegar in a small bowl until the sugar dissolves.",
+        "Cook the Noodles: Boil your noodles according to the package instructions. Drain, toss with a tiny bit of oil to prevent sticking, and set aside.",
+        "Sear the Steak: Heat 1 tablespoon of oil in a wok or large skillet over high heat. Sear the beef in a single layer for about 1 to 2 minutes per side until browned, then remove it from the pan.",
+        "Sauté Aromatics: Add the remaining oil to the same pan. Throw in the garlic, ginger, and sliced onion, stir-frying for about 30 seconds until fragrant.",
+        "Combine and Toss: Return the beef and cooked noodles to the wok. Pour the sauce over everything and toss vigorously on high heat for 1 to 2 minutes until the sauce thickens and coats the noodles.",
+        "Garnish: Top with sliced green onions and sesame seeds before serving.",
+        "If you prefer a specific regional flavor profile or need to swap out ingredients (like going gluten-free or adding broccoli), let me know how you'd like to customize it!"
       ],
       "sourceUrl": "",
-      "notes": "Keeps well in the refrigerator for up to 4 days for easy weekday prep.",
-      "isStarter": true
+      "notes": "",
+      "favorite": false,
+      "isStarter": false
+    },
+    {
+      "id": "kladdig-kladdkaka-8y0k2",
+      "title": "Kladdig kladdkaka",
+      "summary": "En extra kladdig kladdkaka blir resultatet av den här smeten och chansen är stor att du kommer baka världens godaste kladdkaka. Smaksätt den med det du gillar mest, kanske polkagris eller saltlakrits? Får du kaka över rekommenderar vi dig att spara den i kylen",
+      "image": "https://images.arla.com/recordid/41708E5D-9258-46A8-9E527847251EEE37/kladdig-kladdkaka.jpg?width=1300&height=525&mode=crop&format=webp",
+      "prepTime": 0,
+      "cookTime": 45,
+      "servings": 12,
+      "tags": [
+        "Efterrätt",
+        "Fika",
+        "Kladdkaka"
+      ],
+      "ingredients": [
+        "150 g Svenskt Smör från Arla®",
+        "3 ägg",
+        "3 dl strösocker",
+        "2 dl vetemjöl",
+        "1 dl kakao",
+        "½ msk vaniljsocker",
+        "2 krm salt"
+      ],
+      "instructions": [
+        "Sätt ugnen på 175° eller 160° varmluft.",
+        "Smält smöret.",
+        "Rör ihop ägg och socker i en bunke.",
+        "Blanda de torra ingredienserna och rör ner i smeten tillsammans med smöret.",
+        "Häll smeten i en smord och bröad form med löstagbar kant, ca 24 cm i diameter.",
+        "Grädda i mitten av ugnen i ca 14 min tills kanterna är fasta men mitten av kakan fortfarande känns lös och dallrig när du skakar på formen. Låt kakan svalna helt."
+      ],
+      "sourceUrl": "https://www.arla.se/recept/kladdig-kladdkaka/",
+      "notes": "Tips: Grädda i ugn tills smeten inte fastnar på potatissticka",
+      "favorite": false,
+      "isStarter": false
+    },
+    {
+      "id": "l-ttbakade-morotsfrallor-23urn",
+      "title": "Lättbakade morotsfrallor",
+      "summary": "Supergoda frukostfrallor med söt morot och smält ost på toppen. Godast är frallorna när dem är nygräddade men kan även frysas.",
+      "image": "https://images.recept.se/images/recipes/lattbakade-morotsfrallor-med-ost_7678.jpg?fit=crop&crop=focalpoint&auto=format&fp-x=0.47565972285035&fp-y=0.5&fp-z=1&w=1200&h=1200",
+      "prepTime": 0,
+      "cookTime": 100,
+      "servings": 24,
+      "tags": [
+        "Bak & dessert",
+        "bak & dessert",
+        "bröd"
+      ],
+      "ingredients": [
+        "6 dl mjölk",
+        "50 g jäst",
+        "½ dl olja t ex raps- eller olivolja",
+        "150 g fint rivna morötter",
+        "13 dl vetemjöl special",
+        "1,5 tsk salt",
+        "vatten",
+        "2 dl riven ost, 31%"
+      ],
+      "instructions": [
+        "Skala och riv morötterna. Värm mjölken till knappt 37°. Rör ut jästen i mjölken. Blanda i olja och rivna morötter.",
+        "Tillsätt det mesta av mjölet. Spara lite till utbakningen. Arbeta degen smidig. Tillsätt salt och arbeta degen ytterligare några minuter. Täck över och låt jäsa, ca 40 min.",
+        "Dela degen i bitar och forma till bullar. Lägg dem på plåt med bakplåtspapper. Låt jäsa under duk, ca 30 min.",
+        "Pensla bullarna med vatten och strö på osten. Grädda i mitten av ugnen i 225°, 10-12 min."
+      ],
+      "sourceUrl": "https://recept.se/recept/lattbakade-morotsfrallor-med-ost",
+      "notes": "",
+      "favorite": false,
+      "isStarter": false
     }
   ]
 }
