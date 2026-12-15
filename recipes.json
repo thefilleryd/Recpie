@@ -1,7 +1,41 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-15T19:32:05.754Z",
+  "updatedAt": "2026-12-15T19:39:09.740Z",
   "recipes": [
+    {
+      "id": "picklade-gr-nsaker-eller-r-dl-k-u3hhf",
+      "title": "Picklade grönsaker eller rödlök",
+      "summary": "",
+      "image": "",
+      "prepTime": 0,
+      "cookTime": 10,
+      "servings": 1,
+      "tags": [
+        "Picklat",
+        "grönsaker",
+        "asiatiskt"
+      ],
+      "ingredients": [
+        "0,5 dl ättiksprit 12%",
+        "1 dl strösocker",
+        "1 dl vatten, kokande",
+        "1 tsk salt",
+        "2 morötter",
+        "1 rättika",
+        "1 rödlök"
+      ],
+      "instructions": [
+        "Skiva grönsakerna eller rödlöken i stavar.",
+        "Koka upp vatten.",
+        "Blanda sockar, salt och ättiksprit i en kastrul.",
+        "Häll över det värma vattnet blandningen. Låt det koka upp så inget socker syns.",
+        "Placera grönsaker/rödlök i burk och häll över pickelvätskan. Förslut burken medans den är varm."
+      ],
+      "sourceUrl": "",
+      "notes": "",
+      "favorite": false,
+      "isStarter": false
+    },
     {
       "id": "frallor-i-l-ngpanna-3ntin",
       "title": "Frallor i långpanna",
