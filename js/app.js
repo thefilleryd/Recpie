@@ -15,15 +15,21 @@ import {
 } from './parsers.js';
 import {
   normalizeRecipe,
+  createEmptyOverlay,
   loadLocalOverlay,
   saveLocalOverlay,
   loadSettings,
   saveSettings,
-  fetchStarterRecipes,
+  fetchStarterCatalog,
+  reconcileOverlayWithRemote,
   mergeRecipes,
+  getUnsyncedChangesCount,
+  isRecipeUnsynced,
+  resolveEditorAccess,
   buildExportPayload,
   parseImportedJson,
   isGitHubSyncConfigured,
+  pullCatalogFromGitHub,
   syncRecipesToGitHub,
 } from './storage.js';
 import { WakeLockManager } from './wakeLock.js';
@@ -31,7 +37,7 @@ import { WakeLockManager } from './wakeLock.js';
 const PLACEHOLDER_IMAGE = './assets/recipes/placeholder.svg';
 
 const state = {
-  starterRecipes: [],
+  remoteCatalog: { updatedAt: '', publicReadOnly: false, recipes: [] },
   overlay: loadLocalOverlay(),
   recipes: [],
   settings: loadSettings(),
@@ -58,11 +64,15 @@ const wakeLock = new WakeLockManager((status) => {
 
 const dom = {
   mainContent: document.getElementById('mainContent'),
+  headerPullBtn: document.getElementById('headerPullBtn'),
   headerSyncBtn: document.getElementById('headerSyncBtn'),
+  headerSyncLabel: document.getElementById('headerSyncLabel'),
   openAddModalBtn: document.getElementById('openAddModalBtn'),
   openSettingsBtn: document.getElementById('openSettingsBtn'),
   themeToggleBtn: document.getElementById('themeToggleBtn'),
   themeIcon: document.getElementById('themeIcon'),
+  footerStatusText: document.getElementById('footerStatusText'),
+  footerEditorToggleBtn: document.getElementById('footerEditorToggleBtn'),
   toastRegion: document.getElementById('toastRegion'),
 
   // Recipe Modal
@@ -101,6 +111,8 @@ const dom = {
   // Settings Modal
   settingsModalBackdrop: document.getElementById('settingsModalBackdrop'),
   settingsModal: document.getElementById('settingsModal'),
+  settingPublicReadOnly: document.getElementById('settingPublicReadOnly'),
+  settingEditorMode: document.getElementById('settingEditorMode'),
   settingTheme: document.getElementById('settingTheme'),
   exportJsonBtn: document.getElementById('exportJsonBtn'),
   importJsonInput: document.getElementById('importJsonInput'),
@@ -113,7 +125,9 @@ const dom = {
   settingGithubToken: document.getElementById('settingGithubToken'),
   toggleTokenVisibilityBtn: document.getElementById('toggleTokenVisibilityBtn'),
   saveSettingsBtn: document.getElementById('saveSettingsBtn'),
+  pullGithubNowBtn: document.getElementById('pullGithubNowBtn'),
   syncGithubNowBtn: document.getElementById('syncGithubNowBtn'),
+  discardLocalChangesBtn: document.getElementById('discardLocalChangesBtn'),
   githubSyncStatus: document.getElementById('githubSyncStatus'),
 
   // Confirm Modal
@@ -125,8 +139,12 @@ const dom = {
   confirmProceedBtn: document.getElementById('confirmProceedBtn'),
 };
 
+function getEditorAccess() {
+  return resolveEditorAccess(state.settings, state.remoteCatalog, state.overlay);
+}
+
 function rebuildRecipes() {
-  state.recipes = mergeRecipes(state.starterRecipes, state.overlay);
+  state.recipes = mergeRecipes(state.remoteCatalog.recipes, state.overlay);
 }
 
 function showToast(message) {
@@ -149,11 +167,48 @@ function applyTheme(theme) {
   dom.themeToggleBtn.setAttribute('aria-label', `${labels[valid]}. Click to switch theme.`);
 }
 
-function updateHeaderSyncButton() {
-  if (isGitHubSyncConfigured(state.settings)) {
-    dom.headerSyncBtn.classList.remove('hidden');
-  } else {
-    dom.headerSyncBtn.classList.add('hidden');
+function updateChromeUI() {
+  const { canEdit, publicReadOnly } = getEditorAccess();
+  const syncConfigured = isGitHubSyncConfigured(state.settings);
+  const hasRepoConfigured = Boolean(state.settings?.githubOwnerRepo?.includes('/'));
+  const unsyncedCount = getUnsyncedChangesCount(state.overlay);
+
+  dom.openAddModalBtn.classList.toggle('hidden', !canEdit);
+  dom.headerPullBtn.classList.toggle('hidden', !hasRepoConfigured);
+  dom.headerSyncBtn.classList.toggle('hidden', !(canEdit && syncConfigured));
+
+  if (dom.headerSyncLabel) {
+    dom.headerSyncLabel.textContent = unsyncedCount > 0 ? `Sync (${unsyncedCount})` : 'Synced';
+  }
+  const syncDot = dom.headerSyncBtn.querySelector('.sync-dot');
+  if (syncDot) {
+    syncDot.classList.toggle('pending', unsyncedCount > 0);
+  }
+
+  if (dom.footerStatusText) {
+    if (!canEdit) {
+      dom.footerStatusText.innerHTML = 'Public Reader Mode · Recipes loaded from <code>./recipes.json</code>.';
+    } else if (syncConfigured) {
+      dom.footerStatusText.innerHTML =
+        unsyncedCount > 0
+          ? `Owner Mode · <strong>${unsyncedCount}</strong> unsynced local change${unsyncedCount === 1 ? '' : 's'} on this device.`
+          : 'Owner Mode · In sync with GitHub repository.';
+    } else {
+      dom.footerStatusText.innerHTML =
+        unsyncedCount > 0
+          ? `Owner Mode · <strong>${unsyncedCount}</strong> local-only change${unsyncedCount === 1 ? '' : 's'} (configure GitHub Sync in Settings to share across devices).`
+          : 'Static GitHub Pages Recipe Book · Merged with <code>./recipes.json</code>.';
+    }
+  }
+
+  if (dom.footerEditorToggleBtn) {
+    if (canEdit) {
+      dom.footerEditorToggleBtn.textContent = publicReadOnly ? 'Preview Reader Mode' : 'Reader Preview';
+      dom.footerEditorToggleBtn.title = 'Preview how public visitors see the cookbook';
+    } else {
+      dom.footerEditorToggleBtn.textContent = 'Unlock Editing';
+      dom.footerEditorToggleBtn.title = 'Switch to Owner Mode on this browser';
+    }
   }
 }
 
@@ -201,6 +256,10 @@ function closeModal(modalId) {
   const backdrop = backdropMap[modalId];
   if (!backdrop) return;
   backdrop.classList.add('hidden');
+  if (modalId === 'confirmModal' && !dom.settingsModalBackdrop.classList.contains('hidden')) {
+    state.activeModalId = 'settingsModal';
+    return;
+  }
   state.activeModalId = null;
   document.body.style.overflow = '';
   if (state.lastFocusedElement && typeof state.lastFocusedElement.focus === 'function') {
@@ -436,7 +495,41 @@ function updateShowcaseResultsOnly() {
     ${cardsHtml}
   `;
 
+  const bannerContainer = document.getElementById('syncBannerContainer');
+  if (bannerContainer) {
+    bannerContainer.innerHTML = buildSyncBannerHtml();
+  }
+
   wireDynamicShowcaseButtons();
+}
+
+function buildSyncBannerHtml() {
+  const { canEdit } = getEditorAccess();
+  const unsyncedCount = getUnsyncedChangesCount(state.overlay);
+  if (!canEdit || unsyncedCount === 0) return '';
+
+  const syncConfigured = isGitHubSyncConfigured(state.settings);
+  const noun = unsyncedCount === 1 ? 'change' : 'changes';
+
+  if (syncConfigured) {
+    return `
+      <div class="sync-banner" role="status">
+        <span><strong>${unsyncedCount} unsynced local ${noun}</strong> on this device — sync so your tablet and other devices get them.</span>
+        <div class="sync-banner-actions">
+          <button type="button" class="btn btn-primary btn-sm" id="bannerSyncNowBtn">Sync to GitHub</button>
+        </div>
+      </div>
+    `;
+  }
+
+  return `
+    <div class="sync-banner" role="status">
+      <span><strong>${unsyncedCount} local-only ${noun}</strong> saved in this browser only. Configure GitHub Sync or export <code>recipes.json</code> to share with your tablet.</span>
+      <div class="sync-banner-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="bannerSetupSyncBtn">Setup Sync / Export</button>
+      </div>
+    </div>
+  `;
 }
 
 function renderShowcaseView() {
@@ -464,6 +557,7 @@ function renderShowcaseView() {
 
   dom.mainContent.innerHTML = `
     <div class="container">
+      <div id="syncBannerContainer">${buildSyncBannerHtml()}</div>
       <section class="discovery-panel" aria-label="Search and filter recipes">
         <div class="discovery-top">
           <div class="search-box">
@@ -523,6 +617,8 @@ function renderShowcaseView() {
 function renderRecipeCard(recipe, useFridgeMatch, fridgeCount) {
   const imgSrc = recipe.image || PLACEHOLDER_IMAGE;
   const totalTime = formatTotalTime(recipe.prepTime, recipe.cookTime);
+  const { canEdit } = getEditorAccess();
+  const isLocalOnly = canEdit && isRecipeUnsynced(recipe.id, state.overlay);
   const tagsHtml = (recipe.tags || [])
     .slice(0, 3)
     .map((t) => `<span class="tag-pill">${escapeHtml(t)}</span>`)
@@ -556,6 +652,11 @@ function renderRecipeCard(recipe, useFridgeMatch, fridgeCount) {
         </div>
         <div class="card-tags">
           ${
+            isLocalOnly
+              ? `<span class="tag-pill local-pill" title="Saved locally in this browser, not yet synced to recipes.json">Local only</span>`
+              : ''
+          }
+          ${
             useFridgeMatch && fridgeCount > 0
               ? `<span class="tag-pill fridge-match-pill">✓ Matches all ${fridgeCount}</span>`
               : ''
@@ -568,6 +669,8 @@ function renderRecipeCard(recipe, useFridgeMatch, fridgeCount) {
 }
 
 function wireDynamicShowcaseButtons() {
+  document.getElementById('bannerSyncNowBtn')?.addEventListener('click', () => handleGitHubSync(false));
+  document.getElementById('bannerSetupSyncBtn')?.addEventListener('click', openSettingsModal);
   document.querySelectorAll('[data-filter]').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.activeFilter = btn.getAttribute('data-filter') || 'All';
@@ -702,6 +805,8 @@ function renderCookingView(recipe) {
     .join('');
 
   const safeSource = sanitizeUrl(recipe.sourceUrl);
+  const { canEdit } = getEditorAccess();
+  const isLocalOnly = canEdit && isRecipeUnsynced(recipe.id, state.overlay);
 
   dom.mainContent.innerHTML = `
     <div class="container cooking-view">
@@ -715,8 +820,12 @@ function renderCookingView(recipe) {
           <button type="button" class="btn btn-secondary" id="detailFavBtn" aria-pressed="${recipe.favorite ? 'true' : 'false'}">
             ${recipe.favorite ? '♥ Favorited' : '♡ Favorite'}
           </button>
-          <button type="button" class="btn btn-secondary" id="detailEditBtn">Edit</button>
-          <button type="button" class="btn btn-ghost" id="detailDeleteBtn">Delete</button>
+          ${
+            canEdit
+              ? `<button type="button" class="btn btn-secondary" id="detailEditBtn">Edit</button>
+                 <button type="button" class="btn btn-ghost" id="detailDeleteBtn">Delete</button>`
+              : ''
+          }
         </div>
       </div>
 
@@ -731,8 +840,11 @@ function renderCookingView(recipe) {
             <div class="stat-box"><span class="stat-label">Base Yield</span><span class="stat-val">${baseServings} servings</span></div>
           </div>
           ${
-            (recipe.tags || []).length
-              ? `<div class="card-tags">${recipe.tags.map((t) => `<span class="tag-pill">${escapeHtml(t)}</span>`).join('')}</div>`
+            (recipe.tags || []).length || isLocalOnly
+              ? `<div class="card-tags">
+                  ${isLocalOnly ? `<span class="tag-pill local-pill">Local only</span>` : ''}
+                  ${(recipe.tags || []).map((t) => `<span class="tag-pill">${escapeHtml(t)}</span>`).join('')}
+                </div>`
               : ''
           }
           ${
@@ -939,25 +1051,41 @@ function wireCookingViewEvents(recipe) {
 }
 
 // Data Mutations
+function markDirtyId(id) {
+  if (!state.overlay.dirtyIds) state.overlay.dirtyIds = [];
+  if (!state.overlay.dirtyIds.includes(id)) {
+    state.overlay.dirtyIds.push(id);
+  }
+}
+
 function toggleFavorite(id) {
   const recipe = state.recipes.find((r) => r.id === id);
   if (!recipe) return;
   const nextFav = !recipe.favorite;
+  const now = new Date().toISOString();
   state.overlay.favorites[id] = nextFav;
-  if (state.overlay.overrides[id]) {
-    state.overlay.overrides[id].favorite = nextFav;
+  state.overlay.overrides[id] = normalizeRecipe({ ...recipe, favorite: nextFav, updatedAt: now });
+  if (getEditorAccess().canEdit) {
+    markDirtyId(id);
   }
   saveLocalOverlay(state.overlay);
   rebuildRecipes();
+  updateChromeUI();
 }
 
 function saveRecipeNotes(id, notesText) {
+  const recipe = state.recipes.find((r) => r.id === id);
+  const now = new Date().toISOString();
   state.overlay.notes[id] = notesText;
-  if (state.overlay.overrides[id]) {
-    state.overlay.overrides[id].notes = notesText;
+  if (recipe) {
+    state.overlay.overrides[id] = normalizeRecipe({ ...recipe, notes: notesText, updatedAt: now });
+  }
+  if (getEditorAccess().canEdit) {
+    markDirtyId(id);
   }
   saveLocalOverlay(state.overlay);
   rebuildRecipes();
+  updateChromeUI();
 }
 
 function upsertRecipe(recipeInput) {
@@ -965,25 +1093,29 @@ function upsertRecipe(recipeInput) {
     ...recipeInput,
     updatedAt: new Date().toISOString(),
   });
-  state.overlay.deletedIds = state.overlay.deletedIds.filter((d) => d !== normalized.id);
+  state.overlay.deletedIds = (state.overlay.deletedIds || []).filter((d) => d !== normalized.id);
   state.overlay.overrides[normalized.id] = normalized;
   state.overlay.favorites[normalized.id] = normalized.favorite;
   state.overlay.notes[normalized.id] = normalized.notes;
+  markDirtyId(normalized.id);
   saveLocalOverlay(state.overlay);
   rebuildRecipes();
+  updateChromeUI();
   return normalized;
 }
 
 function deleteRecipeById(id) {
-  const isStarter = state.starterRecipes.some((r) => r.id === id);
+  const existsInRemote = state.remoteCatalog.recipes.some((r) => r.id === id);
   delete state.overlay.overrides[id];
   delete state.overlay.favorites[id];
   delete state.overlay.notes[id];
-  if (isStarter && !state.overlay.deletedIds.includes(id)) {
+  state.overlay.dirtyIds = (state.overlay.dirtyIds || []).filter((d) => d !== id);
+  if (existsInRemote && !state.overlay.deletedIds.includes(id)) {
     state.overlay.deletedIds.push(id);
   }
   saveLocalOverlay(state.overlay);
   rebuildRecipes();
+  updateChromeUI();
 }
 
 // Add / Import / Edit Modal Logic
@@ -1196,6 +1328,9 @@ function handleRecipeFormSubmit(e) {
 
 // Settings, Backup & GitHub Sync
 function openSettingsModal() {
+  const { publicReadOnly } = getEditorAccess();
+  dom.settingPublicReadOnly.checked = publicReadOnly;
+  dom.settingEditorMode.value = state.settings.editorMode || 'auto';
   dom.settingTheme.value = state.settings.theme || 'auto';
   dom.settingCorsProxy.value = state.settings.corsProxy || '';
   dom.settingGithubRepo.value = state.settings.githubOwnerRepo || '';
@@ -1208,8 +1343,17 @@ function openSettingsModal() {
 }
 
 function readSettingsFromForm() {
+  const desiredPublicReadOnly = Boolean(dom.settingPublicReadOnly.checked);
+  if (desiredPublicReadOnly !== Boolean(state.remoteCatalog.publicReadOnly)) {
+    state.overlay.publicReadOnlyOverride = desiredPublicReadOnly;
+  } else {
+    state.overlay.publicReadOnlyOverride = null;
+  }
+  saveLocalOverlay(state.overlay);
+
   const next = saveSettings({
     ...state.settings,
+    editorMode: dom.settingEditorMode.value || 'auto',
     theme: dom.settingTheme.value,
     corsProxy: dom.settingCorsProxy.value.trim(),
     githubOwnerRepo: dom.settingGithubRepo.value.trim(),
@@ -1219,12 +1363,27 @@ function readSettingsFromForm() {
   });
   state.settings = next;
   applyTheme(next.theme);
-  updateHeaderSyncButton();
+  updateChromeUI();
+  refreshActiveView();
   return next;
 }
 
+function refreshActiveView() {
+  if (state.currentRecipeId) {
+    const recipe = state.recipes.find((r) => r.id === state.currentRecipeId);
+    if (recipe) {
+      renderCookingView(recipe);
+    } else {
+      navigateToHome();
+    }
+  } else {
+    renderShowcaseView();
+  }
+}
+
 function handleExportJson() {
-  const json = buildExportPayload(state.recipes);
+  const { publicReadOnly } = getEditorAccess();
+  const json = buildExportPayload(state.recipes, { publicReadOnly });
   const blob = new Blob([`${json}\n`], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -1267,6 +1426,55 @@ function handleImportJsonFile(e) {
   reader.readAsText(file);
 }
 
+async function handlePullFromRemote(fromSettingsModal = false) {
+  const settings = fromSettingsModal ? readSettingsFromForm() : state.settings;
+  const hasRepo = Boolean(settings.githubOwnerRepo && settings.githubOwnerRepo.includes('/'));
+
+  dom.headerPullBtn.disabled = true;
+  dom.pullGithubNowBtn.disabled = true;
+  if (fromSettingsModal) {
+    dom.githubSyncStatus.className = 'alert';
+    dom.githubSyncStatus.textContent = hasRepo
+      ? 'Pulling latest recipes.json directly from GitHub...'
+      : 'Refreshing from ./recipes.json...';
+    dom.githubSyncStatus.classList.remove('hidden');
+  } else {
+    showToast('Pulling latest recipes...');
+  }
+
+  try {
+    const catalog = hasRepo ? await pullCatalogFromGitHub(settings) : await fetchStarterCatalog();
+    state.remoteCatalog = catalog;
+    if ((state.overlay.dirtyIds || []).length === 0 && (state.overlay.deletedIds || []).length === 0) {
+      state.overlay = { ...createEmptyOverlay(), favorites: state.overlay.favorites, notes: state.overlay.notes };
+      saveLocalOverlay(state.overlay);
+    } else {
+      state.overlay = reconcileOverlayWithRemote(catalog, state.overlay);
+    }
+    rebuildRecipes();
+    updateChromeUI();
+    refreshActiveView();
+
+    const msg = `Pulled latest cookbook (${catalog.recipes.length} recipes).`;
+    if (fromSettingsModal) {
+      dom.githubSyncStatus.className = 'alert alert-success';
+      dom.githubSyncStatus.textContent = msg;
+      dom.githubSyncStatus.classList.remove('hidden');
+    }
+    showToast(msg);
+  } catch (err) {
+    if (fromSettingsModal) {
+      dom.githubSyncStatus.className = 'alert alert-danger';
+      dom.githubSyncStatus.textContent = `Pull failed: ${err.message}`;
+      dom.githubSyncStatus.classList.remove('hidden');
+    }
+    showToast(`Pull failed: ${err.message}`);
+  } finally {
+    dom.headerPullBtn.disabled = false;
+    dom.pullGithubNowBtn.disabled = false;
+  }
+}
+
 async function handleGitHubSync(fromSettingsModal = false) {
   const settings = fromSettingsModal ? readSettingsFromForm() : state.settings;
   if (!isGitHubSyncConfigured(settings)) {
@@ -1276,6 +1484,8 @@ async function handleGitHubSync(fromSettingsModal = false) {
     dom.githubSyncStatus.classList.remove('hidden');
     return;
   }
+
+  const { publicReadOnly } = getEditorAccess();
 
   dom.headerSyncBtn.disabled = true;
   dom.syncGithubNowBtn.disabled = true;
@@ -1288,10 +1498,27 @@ async function handleGitHubSync(fromSettingsModal = false) {
   }
 
   try {
-    const result = await syncRecipesToGitHub(state.recipes, settings);
+    const result = await syncRecipesToGitHub(state.recipes, settings, { publicReadOnly });
     state.settings = saveSettings({ ...settings, lastSyncedAt: result.syncedAt });
 
-    const successMsg = 'Synced recipes.json to GitHub! GitHub Pages will rebuild shortly.';
+    // Clear dirty flags and hold snapshot until GitHub Pages finishes rebuilding
+    state.overlay.dirtyIds = [];
+    state.overlay.deletedIds = [];
+    state.overlay.pendingPagesSyncAt = result.syncedAt;
+    state.overlay.publicReadOnlyOverride = null;
+    saveLocalOverlay(state.overlay);
+
+    state.remoteCatalog = {
+      updatedAt: result.syncedAt,
+      publicReadOnly,
+      recipes: state.recipes.map((r) => ({ ...r, updatedAt: r.updatedAt || result.syncedAt })),
+    };
+
+    rebuildRecipes();
+    updateChromeUI();
+    refreshActiveView();
+
+    const successMsg = 'Synced recipes.json to GitHub! Other devices can pull or reload shortly.';
     if (fromSettingsModal) {
       dom.githubSyncStatus.className = 'alert alert-success';
       dom.githubSyncStatus.innerHTML = result.commitUrl
@@ -1319,7 +1546,21 @@ function wireGlobalEvents() {
 
   dom.openAddModalBtn.addEventListener('click', openRecipeModalForAdd);
   dom.openSettingsBtn.addEventListener('click', openSettingsModal);
+  dom.headerPullBtn.addEventListener('click', () => handlePullFromRemote(false));
   dom.headerSyncBtn.addEventListener('click', () => handleGitHubSync(false));
+
+  dom.footerEditorToggleBtn?.addEventListener('click', () => {
+    const { canEdit } = getEditorAccess();
+    const nextMode = canEdit ? 'reader' : 'owner';
+    state.settings = saveSettings({ ...state.settings, editorMode: nextMode });
+    updateChromeUI();
+    refreshActiveView();
+    showToast(
+      nextMode === 'reader'
+        ? 'Previewing Public Reader Mode (editing hidden).'
+        : 'Owner Mode unlocked on this browser.'
+    );
+  });
 
   dom.themeToggleBtn.addEventListener('click', () => {
     const order = ['auto', 'light', 'dark'];
@@ -1391,9 +1632,10 @@ function wireGlobalEvents() {
     state.overlay.deletedIds = [];
     saveLocalOverlay(state.overlay);
     rebuildRecipes();
-    if (!state.currentRecipeId) renderShowcaseView();
+    updateChromeUI();
+    refreshActiveView();
     dom.backupStatus.className = 'alert alert-success';
-    dom.backupStatus.textContent = 'Restored all starter recipes from recipes.json.';
+    dom.backupStatus.textContent = 'Restored all recipes from recipes.json.';
     dom.backupStatus.classList.remove('hidden');
   });
 
@@ -1410,16 +1652,38 @@ function wireGlobalEvents() {
     dom.githubSyncStatus.classList.remove('hidden');
   });
 
+  dom.pullGithubNowBtn.addEventListener('click', () => handlePullFromRemote(true));
   dom.syncGithubNowBtn.addEventListener('click', () => handleGitHubSync(true));
+
+  dom.discardLocalChangesBtn.addEventListener('click', () => {
+    openConfirmDialog({
+      title: 'Discard Unsynced Local Changes?',
+      description: 'This clears any local-only recipes, edits, and deletions on this browser and reloads from recipes.json.',
+      confirmLabel: 'Discard Local Changes',
+      onConfirm: async () => {
+        state.overlay = createEmptyOverlay();
+        saveLocalOverlay(state.overlay);
+        state.remoteCatalog = await fetchStarterCatalog();
+        rebuildRecipes();
+        updateChromeUI();
+        refreshActiveView();
+        dom.githubSyncStatus.className = 'alert alert-success';
+        dom.githubSyncStatus.textContent = 'Discarded local changes and reloaded recipes.json.';
+        dom.githubSyncStatus.classList.remove('hidden');
+        showToast('Local cache cleared.');
+      },
+    });
+  });
 }
 
 async function init() {
   applyTheme(state.settings.theme);
-  updateHeaderSyncButton();
   wireGlobalEvents();
 
-  state.starterRecipes = await fetchStarterRecipes();
+  state.remoteCatalog = await fetchStarterCatalog();
+  state.overlay = reconcileOverlayWithRemote(state.remoteCatalog, state.overlay);
   rebuildRecipes();
+  updateChromeUI();
   await handleRouteChange();
 }
 

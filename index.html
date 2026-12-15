@@ -25,9 +25,13 @@
         <button type="button" class="btn btn-primary" id="openAddModalBtn">
           <span aria-hidden="true">+</span> Add Recipe
         </button>
+        <button type="button" class="btn btn-secondary hidden" id="headerPullBtn" title="Pull latest recipes from GitHub">
+          <span aria-hidden="true">↻</span>
+          <span class="hide-sm">Pull</span>
+        </button>
         <button type="button" class="btn btn-secondary hidden" id="headerSyncBtn" title="Commit updated recipes.json to GitHub">
           <span class="sync-dot" aria-hidden="true"></span>
-          <span class="btn-label">Sync to GitHub</span>
+          <span class="btn-label" id="headerSyncLabel">Sync to GitHub</span>
         </button>
         <button type="button" class="btn btn-ghost" id="openSettingsBtn" aria-label="Settings and Backup">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -49,7 +53,10 @@
 
   <footer class="site-footer">
     <div class="container footer-inner">
-      <p>Static GitHub Pages Recipe Book · Data stored locally in your browser &amp; merged with <code>./recipes.json</code>.</p>
+      <p id="footerStatusText">Static GitHub Pages Recipe Book · Synced with <code>./recipes.json</code>.</p>
+      <div class="footer-actions">
+        <button type="button" class="btn btn-ghost btn-sm" id="footerEditorToggleBtn">Owner Mode</button>
+      </div>
     </div>
   </footer>
 
@@ -197,6 +204,24 @@
 
       <div class="modal-body settings-body">
         <section class="settings-section">
+          <h3>Public Visitors &amp; Owner Mode</h3>
+          <label class="checkbox-row" for="settingPublicReadOnly">
+            <input type="checkbox" id="settingPublicReadOnly">
+            <span>
+              <strong>Public Read-Only Mode</strong> — Hide Add, Edit, and Delete buttons for visitors (saved inside <code>recipes.json</code> when you Sync or Export).
+            </span>
+          </label>
+          <div class="field" style="margin-top: 0.75rem;">
+            <label class="field-label" for="settingEditorMode">This Device Access</label>
+            <select id="settingEditorMode" class="input">
+              <option value="auto">Auto (Owner if GitHub Sync is set, otherwise follows Public mode)</option>
+              <option value="owner">Owner Mode (Always allow editing on this browser)</option>
+              <option value="reader">Reader Preview (Hide editing buttons on this browser)</option>
+            </select>
+          </div>
+        </section>
+
+        <section class="settings-section">
           <h3>Appearance</h3>
           <div class="field">
             <label class="field-label" for="settingTheme">Theme Mode</label>
@@ -259,7 +284,11 @@
 
           <div class="button-row" style="margin-top: 0.75rem;">
             <button type="button" class="btn btn-secondary" id="saveSettingsBtn">Save Settings</button>
+            <button type="button" class="btn btn-secondary" id="pullGithubNowBtn">Pull Latest</button>
             <button type="button" class="btn btn-primary" id="syncGithubNowBtn">Sync to GitHub</button>
+          </div>
+          <div class="button-row" style="margin-top: 0.5rem;">
+            <button type="button" class="btn btn-ghost btn-sm" id="discardLocalChangesBtn">Discard Unsynced Local Changes</button>
           </div>
           <div id="githubSyncStatus" class="alert hidden" role="status"></div>
         </section>

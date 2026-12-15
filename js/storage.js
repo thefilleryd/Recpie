@@ -1,4 +1,4 @@
-import { generateId, sanitizeUrl, utf8ToBase64 } from './utils.js';
+import { base64ToUtf8, generateId, sanitizeUrl, utf8ToBase64 } from './utils.js';
 
 const STORAGE_KEY = 'hearth_recipe_book_v1';
 const SETTINGS_KEY = 'hearth_recipe_settings_v1';
@@ -11,6 +11,7 @@ export const DEFAULT_SETTINGS = {
   githubPath: 'recipes.json',
   githubToken: '',
   lastSyncedAt: '',
+  editorMode: 'auto', // 'auto' | 'owner' | 'reader'
 };
 
 export function normalizeRecipe(raw) {
@@ -53,25 +54,39 @@ export function normalizeRecipe(raw) {
     notes: String(raw?.notes ?? ''),
     favorite: Boolean(raw?.favorite),
     isStarter: Boolean(raw?.isStarter),
-    updatedAt: raw?.updatedAt || new Date().toISOString(),
+    updatedAt: raw?.updatedAt || '1970-01-01T00:00:00.000Z',
+  };
+}
+
+export function createEmptyOverlay() {
+  return {
+    overrides: {},
+    deletedIds: [],
+    dirtyIds: [],
+    favorites: {},
+    notes: {},
+    pendingPagesSyncAt: '',
+    publicReadOnlyOverride: null,
   };
 }
 
 export function loadLocalOverlay() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      return { overrides: {}, deletedIds: [], favorites: {}, notes: {} };
-    }
+    if (!raw) return createEmptyOverlay();
     const parsed = JSON.parse(raw);
     return {
       overrides: parsed.overrides && typeof parsed.overrides === 'object' ? parsed.overrides : {},
       deletedIds: Array.isArray(parsed.deletedIds) ? parsed.deletedIds : [],
+      dirtyIds: Array.isArray(parsed.dirtyIds) ? parsed.dirtyIds : [],
       favorites: parsed.favorites && typeof parsed.favorites === 'object' ? parsed.favorites : {},
       notes: parsed.notes && typeof parsed.notes === 'object' ? parsed.notes : {},
+      pendingPagesSyncAt: String(parsed.pendingPagesSyncAt || ''),
+      publicReadOnlyOverride:
+        typeof parsed.publicReadOnlyOverride === 'boolean' ? parsed.publicReadOnlyOverride : null,
     };
   } catch {
-    return { overrides: {}, deletedIds: [], favorites: {}, notes: {} };
+    return createEmptyOverlay();
   }
 }
 
@@ -95,31 +110,70 @@ export function saveSettings(settings) {
   return merged;
 }
 
-export async function fetchStarterRecipes() {
+function parseCatalogJson(data, defaultIsStarter = true) {
+  const list = Array.isArray(data) ? data : Array.isArray(data?.recipes) ? data.recipes : [];
+  return {
+    updatedAt: String(data?.updatedAt || ''),
+    publicReadOnly: Boolean(data?.publicReadOnly),
+    recipes: list.map((item) => normalizeRecipe({ ...item, isStarter: item.isStarter ?? defaultIsStarter })),
+  };
+}
+
+export async function fetchStarterCatalog() {
   try {
-    const response = await fetch('./recipes.json', { cache: 'no-cache' });
-    if (!response.ok) return [];
+    const response = await fetch(`./recipes.json?v=${Date.now()}`, { cache: 'no-store' });
+    if (!response.ok) return { updatedAt: '', publicReadOnly: false, recipes: [] };
     const data = await response.json();
-    const list = Array.isArray(data) ? data : Array.isArray(data?.recipes) ? data.recipes : [];
-    return list.map((item) => normalizeRecipe({ ...item, isStarter: item.isStarter ?? true }));
+    return parseCatalogJson(data, true);
   } catch {
-    return [];
+    return { updatedAt: '', publicReadOnly: false, recipes: [] };
   }
 }
 
-export function mergeRecipes(starterList, overlay) {
+export function reconcileOverlayWithRemote(remoteCatalog, overlay) {
+  const remoteUpdatedAt = remoteCatalog?.updatedAt || '';
+  const pendingAt = overlay?.pendingPagesSyncAt || '';
+
+  // If remote catalog has caught up to (or surpassed) our last sync, prune non-dirty local shadows
+  if (pendingAt && remoteUpdatedAt && remoteUpdatedAt >= pendingAt) {
+    const dirtySet = new Set(overlay.dirtyIds || []);
+    const nextOverrides = {};
+    for (const [id, rec] of Object.entries(overlay.overrides || {})) {
+      if (dirtySet.has(id)) {
+        nextOverrides[id] = rec;
+      }
+    }
+    const nextOverlay = {
+      ...overlay,
+      overrides: nextOverrides,
+      pendingPagesSyncAt: '',
+      publicReadOnlyOverride: dirtySet.size > 0 ? overlay.publicReadOnlyOverride : null,
+    };
+    saveLocalOverlay(nextOverlay);
+    return nextOverlay;
+  }
+
+  return overlay;
+}
+
+export function mergeRecipes(remoteList, overlay) {
   const deletedSet = new Set(overlay.deletedIds || []);
+  const dirtySet = new Set(overlay.dirtyIds || []);
   const overrides = overlay.overrides || {};
   const favoritesMap = overlay.favorites || {};
   const notesMap = overlay.notes || {};
+  const remoteMap = new Map(remoteList.map((r) => [r.id, r]));
+  const waitingForPagesRebuild = Boolean(overlay.pendingPagesSyncAt);
 
   const merged = [];
   const seenIds = new Set();
 
-  // User-created recipes first (not in starterList)
-  const starterIds = new Set(starterList.map((r) => r.id));
+  // 1. Local custom recipes (either dirty, or waiting for GitHub Pages rebuild after sync)
   const customRecipes = Object.values(overrides)
-    .filter((r) => r && !starterIds.has(r.id) && !deletedSet.has(r.id))
+    .filter((r) => {
+      if (!r || remoteMap.has(r.id) || deletedSet.has(r.id)) return false;
+      return dirtySet.has(r.id) || waitingForPagesRebuild;
+    })
     .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
 
   for (const custom of customRecipes) {
@@ -134,23 +188,67 @@ export function mergeRecipes(starterList, overlay) {
     seenIds.add(normalized.id);
   }
 
-  for (const starter of starterList) {
-    if (deletedSet.has(starter.id) || seenIds.has(starter.id)) continue;
-    const base = overrides[starter.id] ? normalizeRecipe({ ...overrides[starter.id], isStarter: true }) : starter;
-    if (Object.prototype.hasOwnProperty.call(favoritesMap, base.id)) {
-      base.favorite = Boolean(favoritesMap[base.id]);
+  // 2. Remote recipes merged with newer local overrides
+  for (const remote of remoteList) {
+    if (deletedSet.has(remote.id) || seenIds.has(remote.id)) continue;
+
+    const localOverride = overrides[remote.id];
+    let chosen = remote;
+    if (localOverride) {
+      const localTime = String(localOverride.updatedAt || '');
+      const remoteTime = String(remote.updatedAt || '');
+      if (dirtySet.has(remote.id) || waitingForPagesRebuild || localTime >= remoteTime) {
+        chosen = normalizeRecipe({ ...localOverride, isStarter: remote.isStarter });
+      }
+    } else {
+      chosen = normalizeRecipe(remote);
     }
-    if (Object.prototype.hasOwnProperty.call(notesMap, base.id)) {
-      base.notes = String(notesMap[base.id]);
+
+    if (Object.prototype.hasOwnProperty.call(favoritesMap, chosen.id)) {
+      chosen.favorite = Boolean(favoritesMap[chosen.id]);
     }
-    merged.push(base);
-    seenIds.add(base.id);
+    if (Object.prototype.hasOwnProperty.call(notesMap, chosen.id)) {
+      chosen.notes = String(notesMap[chosen.id]);
+    }
+    merged.push(chosen);
+    seenIds.add(chosen.id);
   }
 
   return merged;
 }
 
-export function buildExportPayload(recipes) {
+export function getUnsyncedChangesCount(overlay) {
+  const dirtyCount = new Set(overlay?.dirtyIds || []).size;
+  const deletedCount = new Set(overlay?.deletedIds || []).size;
+  const visibilityPending = typeof overlay?.publicReadOnlyOverride === 'boolean' ? 1 : 0;
+  return dirtyCount + deletedCount + visibilityPending;
+}
+
+export function isRecipeUnsynced(id, overlay) {
+  return (overlay?.dirtyIds || []).includes(id);
+}
+
+export function resolveEditorAccess(settings, remoteCatalog, overlay) {
+  const effectivePublicReadOnly =
+    typeof overlay?.publicReadOnlyOverride === 'boolean'
+      ? overlay.publicReadOnlyOverride
+      : Boolean(remoteCatalog?.publicReadOnly);
+
+  if (settings?.editorMode === 'reader') {
+    return { canEdit: false, publicReadOnly: effectivePublicReadOnly, reason: 'reader-preview' };
+  }
+  if (settings?.editorMode === 'owner' || isGitHubSyncConfigured(settings)) {
+    return { canEdit: true, publicReadOnly: effectivePublicReadOnly, reason: 'owner' };
+  }
+  return {
+    canEdit: !effectivePublicReadOnly,
+    publicReadOnly: effectivePublicReadOnly,
+    reason: effectivePublicReadOnly ? 'public-readonly' : 'default',
+  };
+}
+
+export function buildExportPayload(recipes, options = {}) {
+  const timestamp = options.updatedAt || new Date().toISOString();
   const cleanRecipes = recipes.map((r) => ({
     id: r.id,
     title: r.title,
@@ -166,12 +264,14 @@ export function buildExportPayload(recipes) {
     notes: r.notes,
     favorite: Boolean(r.favorite),
     isStarter: Boolean(r.isStarter),
+    updatedAt: r.updatedAt || timestamp,
   }));
 
   return JSON.stringify(
     {
       version: 1,
-      updatedAt: new Date().toISOString(),
+      updatedAt: timestamp,
+      publicReadOnly: Boolean(options.publicReadOnly),
       recipes: cleanRecipes,
     },
     null,
@@ -196,8 +296,11 @@ export function isGitHubSyncConfigured(settings) {
   );
 }
 
-export async function syncRecipesToGitHub(recipes, settings) {
-  const ownerRepo = String(settings.githubOwnerRepo || '').trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\/+$/, '');
+function parseGitHubCoords(settings) {
+  const ownerRepo = String(settings.githubOwnerRepo || '')
+    .trim()
+    .replace(/^https?:\/\/github\.com\//i, '')
+    .replace(/\/+$/, '');
   const parts = ownerRepo.split('/').filter(Boolean);
   if (parts.length !== 2) {
     throw new Error('Repository must be formatted as "owner/repo".');
@@ -206,16 +309,44 @@ export async function syncRecipesToGitHub(recipes, settings) {
   const branch = String(settings.githubBranch || 'main').trim() || 'main';
   const filePath = String(settings.githubPath || 'recipes.json').trim().replace(/^\/+/, '') || 'recipes.json';
   const token = String(settings.githubToken || '').trim();
-
-  if (!token) {
-    throw new Error('A GitHub Personal Access Token is required to sync.');
-  }
-
   const encodedPath = filePath
     .split('/')
     .map((seg) => encodeURIComponent(seg))
     .join('/');
   const apiBase = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encodedPath}`;
+  return { owner, repo, branch, filePath, token, apiBase };
+}
+
+export async function pullCatalogFromGitHub(settings) {
+  const { branch, token, apiBase } = parseGitHubCoords(settings);
+  const headers = {
+    Accept: 'application/vnd.github+json',
+    'X-GitHub-Api-Version': '2022-11-28',
+  };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  const res = await fetch(`${apiBase}?ref=${encodeURIComponent(branch)}&_=${Date.now()}`, {
+    method: 'GET',
+    headers,
+    cache: 'no-store',
+  });
+  if (!res.ok) {
+    const errBody = await res.json().catch(() => ({}));
+    throw new Error(errBody.message || `GitHub fetch failed (${res.status}).`);
+  }
+  const data = await res.json();
+  const text = base64ToUtf8(data.content || '');
+  const parsed = JSON.parse(text);
+  return parseCatalogJson(parsed, true);
+}
+
+export async function syncRecipesToGitHub(recipes, settings, options = {}) {
+  const { branch, filePath, token, apiBase } = parseGitHubCoords(settings);
+  if (!token) {
+    throw new Error('A GitHub Personal Access Token is required to sync.');
+  }
 
   const headers = {
     Accept: 'application/vnd.github+json',
@@ -227,6 +358,7 @@ export async function syncRecipesToGitHub(recipes, settings) {
   const getRes = await fetch(`${apiBase}?ref=${encodeURIComponent(branch)}`, {
     method: 'GET',
     headers,
+    cache: 'no-store',
   });
 
   if (getRes.ok) {
@@ -237,7 +369,12 @@ export async function syncRecipesToGitHub(recipes, settings) {
     throw new Error(errBody.message || `GitHub lookup failed (${getRes.status}).`);
   }
 
-  const contentString = `${buildExportPayload(recipes)}\n`;
+  const syncedAt = new Date().toISOString();
+  const contentString = `${buildExportPayload(recipes, {
+    updatedAt: syncedAt,
+    publicReadOnly: Boolean(options.publicReadOnly),
+  })}\n`;
+
   const putBody = {
     message: `Update ${filePath} (${recipes.length} recipes)`,
     content: utf8ToBase64(contentString),
@@ -265,6 +402,6 @@ export async function syncRecipesToGitHub(recipes, settings) {
   return {
     commitSha: result?.commit?.sha || '',
     commitUrl: result?.commit?.html_url || '',
-    syncedAt: new Date().toISOString(),
+    syncedAt,
   };
 }
