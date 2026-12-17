@@ -1,8 +1,41 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-15T19:52:39.918Z",
+  "updatedAt": "2026-12-17T14:50:16.773Z",
   "publicReadOnly": false,
   "recipes": [
+    {
+      "id": "slarviga-ppelfrallor-qd41e",
+      "title": "slarviga äppelfrallor",
+      "summary": "",
+      "image": "https://lindasbakskola.se/app/uploads/sites/4/2020/09/IMG_0845-1-940x1024.jpg",
+      "prepTime": 0,
+      "cookTime": 0,
+      "servings": 20,
+      "tags": [
+        "Frallor"
+      ],
+      "ingredients": [
+        "50 g jäst",
+        "6 dl mjölk, fingervarm",
+        "2 tsk salt",
+        "3 äpplen, skalade och rivna",
+        "150 g smör, rumsvarmt",
+        "3 dl grahamsmjöl",
+        "14–15 dl vetemjöl"
+      ],
+      "instructions": [
+        "1. Smula ner jästen i degbunken och tillsätt mjölken. Sätt i gång assistenten på låg hastighet. Tillsätt salt, rivet äpple, smör, grahamsmjöl och vetemjöl, lite i taget. Kör degen i ca 5 min.",
+        "2. Strö lite vetemjöl över degen och sätt på jäslocket. Låt degen jäsa under bakduk i ca 45 min.",
+        "3.  Rulla degen i vetemjöl på ett bakbord. Dela degen i ca 20 bitar, för hand, med en sax eller kniv. Du behöver inte forma dem runda, de blir släta och fina när de jäser och gräddas. Lägg dem på en plåt med bakplåtspapper.",
+        "4. Strö lite mjöl över frallorna. Låt dem jäsa under bakduk i ca 30 min. Sätt ugnen på 250 grader.",
+        "5. Grädda bröden mitt i ugnen i ca 15 min. Låt dem svalna på ett galler under bakduk."
+      ],
+      "sourceUrl": "https://lindasbakskola.se/2020/09/18/slarviga-appelfrallor/",
+      "notes": "",
+      "favorite": false,
+      "isStarter": false,
+      "updatedAt": "2026-12-17T14:50:07.720Z"
+    },
     {
       "id": "picklade-gr-nsaker-eller-r-dl-k-u3hhf",
       "title": "Picklade grönsaker eller rödlök",
