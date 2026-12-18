@@ -1,8 +1,44 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-17T14:50:16.773Z",
+  "updatedAt": "2026-12-18T11:23:05.543Z",
   "publicReadOnly": false,
   "recipes": [
+    {
+      "id": "dumplings-ca-50-st-ngz1l",
+      "title": "Dumplings ca 50 st",
+      "summary": "",
+      "image": "",
+      "prepTime": 0,
+      "cookTime": 20,
+      "servings": 4,
+      "tags": [
+        "Asisatiskt"
+      ],
+      "ingredients": [
+        "375 g mjöl",
+        "180 g kokande vatten",
+        "5 g olivolja",
+        "1 g salt",
+        "700 g blandfärs",
+        "2 morötter (större)",
+        "½ mellanstor vitkål",
+        "Salladslök",
+        "Jordnötter"
+      ],
+      "instructions": [
+        "Blanda mjöl, kokande vatten, olivolja och salt till en deg. Knåda degen och låt den vila i cirka 20 minuter.",
+        "Knåda igen och låt vila i kylen",
+        "Finhacka/riv grönsakerna och hacka jordnötterna.",
+        "Blanda samman blandfärsen, morötterna , kålen, salladslök och jordnötter i en bunke.",
+        "Kavla ut degen, i pastamaskin, och stansa ut cirklar ca 9.5 cm stora. Fyll cirklarna med fyllningen och knip igen.",
+        "stek i olja tills färg på undersidan. Häll i ca 1 dl vatten och låt det koka under lock. När vattnet har försvunnit stek dumplings på varje sida tills de får färg."
+      ],
+      "sourceUrl": "",
+      "notes": "servera gärna med asiatiskt soja dip",
+      "favorite": false,
+      "isStarter": false,
+      "updatedAt": "2026-12-15T20:19:16.726Z"
+    },
     {
       "id": "slarviga-ppelfrallor-qd41e",
       "title": "slarviga äppelfrallor",
