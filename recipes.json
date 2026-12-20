@@ -1,8 +1,35 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-18T11:23:05.543Z",
+  "updatedAt": "2026-12-20T12:49:21.252Z",
   "publicReadOnly": false,
   "recipes": [
+    {
+      "id": "pastadeg-n4kcn",
+      "title": "Pastadeg",
+      "summary": "Enkel recept på pastadeg",
+      "image": "",
+      "prepTime": 15,
+      "cookTime": 0,
+      "servings": 6,
+      "tags": [
+        "Pasta"
+      ],
+      "ingredients": [
+        "3 hela ägg",
+        "300g durumvete",
+        "1/2 msk olivolja"
+      ],
+      "instructions": [
+        "Blanda samman mjöl och ägg. När degen börjar klumpa sig häll i oljan.",
+        "Knåda degen till den är len.",
+        "Låt vila i plastfolie i kylen i ca 1 timme."
+      ],
+      "sourceUrl": "",
+      "notes": "Mjöl och ägg ska vara i ca 6:10 förhållande. Till 180g ägg går 300g mjöl.",
+      "favorite": false,
+      "isStarter": false,
+      "updatedAt": "2026-12-20T12:49:16.511Z"
+    },
     {
       "id": "dumplings-ca-50-st-ngz1l",
       "title": "Dumplings ca 50 st",
