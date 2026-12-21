@@ -1,8 +1,38 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-20T12:49:21.252Z",
+  "updatedAt": "2026-12-21T08:37:04.453Z",
   "publicReadOnly": false,
   "recipes": [
+    {
+      "id": "pizzadough-48hr-vjp73",
+      "title": "Pizzadough 48hr",
+      "summary": "",
+      "image": "",
+      "prepTime": 15,
+      "cookTime": 0,
+      "servings": 4,
+      "tags": [],
+      "ingredients": [
+        "500g flour",
+        "16g sea salt",
+        "1g active dry yeast",
+        "350g water"
+      ],
+      "instructions": [
+        "Add flour to a large bowl. Sprinkle yeast over the top and whisk to distribute evenly. Add salt and whisk again.",
+        "Pour in the water. Mix with your hands until fully hydrated and no dry spots remain.",
+        "With damp hands, knead in the bowl for 2–3 minutes until a slightly sticky mass forms. No stand mixer needed.",
+        "Cover and rise at room temperature for 24 hours. You're looking for the dough to roughly double and show bubbles on the surface.",
+        "Refrigerate for 24 hours. This is your cold fermentation window, shorter than the 72-hour recipe but still where most of the flavor develops.",
+        "Remove from fridge, divide and ball. Proof covered 3–4 hours at room temperature.",
+        "Stretch, top, and bake on a fully preheated Baking Steel at 550°F for 4–6 minutes."
+      ],
+      "sourceUrl": "https://bakingsteel.com/blogs/recipes/48-hour-pizza-dough-what-happens-when-you-almost-planned-ahead?srsltid=AY6E963CZbNrSvWFrV-aiKLNHZhPh9arPhExggTNBe2MLJu4yJ0Q-uKn",
+      "notes": "",
+      "favorite": false,
+      "isStarter": false,
+      "updatedAt": "2026-12-20T16:40:13.499Z"
+    },
     {
       "id": "pastadeg-n4kcn",
       "title": "Pastadeg",
