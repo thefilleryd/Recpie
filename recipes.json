@@ -1,8 +1,44 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-27T16:07:19.303Z",
+  "updatedAt": "2026-12-27T16:10:58.442Z",
   "publicReadOnly": false,
   "recipes": [
+    {
+      "id": "cr-me-br-l-e-g7x45",
+      "title": "Crème brûlée",
+      "summary": "En riktig klassiker bland desserter! Crème brûlée är en högklassig efterrätt som imponerar. Vid serveringen strör du socker på desserten och bränner sockret snabbt med en brännare för att få till den läckert knäckiga ytan.",
+      "image": "https://assets.icanet.se/t_ICAseAbsoluteUrl/imagevaultfiles/id_215486/cf_259/cr%C3%A8me_br%C3%BBl%C3%A9e.jpg",
+      "prepTime": 0,
+      "cookTime": 90,
+      "servings": 8,
+      "tags": [
+        "Efterrätt"
+      ],
+      "ingredients": [
+        "1 vaniljstång",
+        "5 dl vispgrädde",
+        "1 1/2 dl mjölk",
+        "7 äggulor (7 st gulor motsvarar 130 g)",
+        "1 1/2 dl strösocker",
+        "5 msk råsocker"
+      ],
+      "instructions": [
+        "Sätt ugnen på 150°C, över- och undervärme.",
+        "Dela vaniljstången på längden och skrapa ut fröna.",
+        "Koka upp vaniljfrön, vaniljstång, grädde och mjölk i en kastrull. Ta från värmen och låt dra i 10 minuter. Ta bort vaniljstången.",
+        "Koka upp vatten till vattenbadet.",
+        "Rör ihop äggulor med socker. Blanda med gräddmjölken.",
+        "Fördela smeten (ca 1 dl per form) i ugnssäkra portionsformar (8,5 cm eller 12 cm i diameter). Ställ formarna i en ugnsform och häll varmvatten så att det räcker upp till halva brûléeformarna.",
+        "Ställ formen i mitten av ugnen och grädda i vattenbad tills de blivit fasta i konsistensen, ca 25 minuter för 12 cm formar och ca 45 minuter för 8,5 cm formar.",
+        "Testa genom att skaka lite på en form och se om puddingen rör sig. Hela puddingen ska vara fast, det ska inte gunga i mitten för då är den inte klar. Låt svalna och ställ gärna i kylen i 2 timmar.",
+        "Vid servering: Strö råsocker över brûléerna och bränn av med en brännare. Alternativt sätt ugnen på 250°C, grill. Strö över råsocker och ställ in brûléerna i översta delen av ugnen tills sockret har smält och fått fin färg, men passa noga så att det inte bränns."
+      ],
+      "sourceUrl": "https://www.ica.se/recept/creme-brulee-596472/",
+      "notes": "",
+      "favorite": false,
+      "isStarter": false,
+      "updatedAt": "2026-12-27T16:10:21.437Z"
+    },
     {
       "id": "pizzadough-48hr-vjp73",
       "title": "Pizzadough 48hr",
