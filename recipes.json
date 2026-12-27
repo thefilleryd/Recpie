@@ -1,8 +1,43 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-27T16:10:58.442Z",
+  "updatedAt": "2026-12-27T16:20:38.594Z",
   "publicReadOnly": false,
   "recipes": [
+    {
+      "id": "chokladmousse-p-tv-ingredienser-f35g4",
+      "title": "Chokladmousse på två ingredienser",
+      "summary": "Vill du imponera på vännerna utan att stå i köket hela kvällen? Den här chokladmoussen är både lyxig och busenkel. Du behöver bara två ingredienser – choklad och grädde! Perfekt efterrätt till helgmys, fest eller vardag när du är sugen på något gott.",
+      "image": "https://img.koket.se/standard-mega/se-i-klippet-hur-du-enkelt-gor-dessertfavoriten-chokladmousse.jpg",
+      "prepTime": 0,
+      "cookTime": 70,
+      "servings": 4,
+      "tags": [
+        "Efterrätt",
+        "Mousse",
+        "Choklad"
+      ],
+      "ingredients": [
+        "200 g choklad (valfri)",
+        "4 dl grädde",
+        "Topping (valfritt)",
+        "hallon",
+        "vit choklad, riven",
+        "färsk citronmeliss"
+      ],
+      "instructions": [
+        "Hacka chokladen och smält den över ett vattenbad.",
+        "Rör ner 1 dl av grädden i den smälta chokladen och låt blandningen svalna något.",
+        "Vispa de resterande 3 dl grädde.",
+        "Vänd ner chokladblandningen i den vispade grädden och vispa försiktigt tills smeten är fluffig och väl blandad.",
+        "Spritsa eller skeda upp moussen i serveringsglas. Ställ dem i kylskåp i minst 1 timme för att moussen ska sätta sig.",
+        "Toppa med hallon, citronmeliss eller riven vit choklad. Servera, ät och njut!"
+      ],
+      "sourceUrl": "https://www.koket.se/chokladmousse-pa-tva-ingredienser",
+      "notes": "",
+      "favorite": false,
+      "isStarter": false,
+      "updatedAt": "2026-12-27T16:15:00.181Z"
+    },
     {
       "id": "cr-me-br-l-e-g7x45",
       "title": "Crème brûlée",
