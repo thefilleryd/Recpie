@@ -1,6 +1,8 @@
 import {
   escapeHtml,
   sanitizeUrl,
+  classifyImageUrl,
+  upgradeGoogleImageSize,
   normalizeUrl,
   generateId,
   formatDuration,
@@ -11,6 +13,7 @@ import {
   parseRecipeFromHtml,
   parseRecipeFromPlainText,
   fetchAndParseRecipeUrl,
+  resolveGooglePhotosImageUrl,
 } from './parsers.js';
 import {
   normalizeRecipe,
@@ -30,10 +33,18 @@ import {
   isGitHubSyncConfigured,
   pullCatalogFromGitHub,
   syncRecipesToGitHub,
+  uploadImageToGitHub,
 } from './storage.js';
 import { WakeLockManager } from './wakeLock.js';
 
 const PLACEHOLDER_IMAGE = './assets/recipes/placeholder.svg';
+const uploadedImagePreviews = new Map();
+
+function resolveDisplayImageSrc(imageSrc) {
+  const safe = sanitizeUrl(imageSrc);
+  if (!safe) return '';
+  return uploadedImagePreviews.get(safe) || safe;
+}
 
 const state = {
   remoteCatalog: { updatedAt: '', publicReadOnly: false, recipes: [] },
@@ -99,6 +110,13 @@ const dom = {
   formServings: document.getElementById('formServings'),
   formTags: document.getElementById('formTags'),
   formImage: document.getElementById('formImage'),
+  formImageUploadLabel: document.getElementById('formImageUploadLabel'),
+  formImageFileInput: document.getElementById('formImageFileInput'),
+  formImageNotice: document.getElementById('formImageNotice'),
+  formImageNoticeText: document.getElementById('formImageNoticeText'),
+  resolveGooglePhotosBtn: document.getElementById('resolveGooglePhotosBtn'),
+  formImagePreviewWrap: document.getElementById('formImagePreviewWrap'),
+  formImagePreview: document.getElementById('formImagePreview'),
   formIngredients: document.getElementById('formIngredients'),
   formInstructions: document.getElementById('formInstructions'),
   formSourceUrl: document.getElementById('formSourceUrl'),
@@ -562,7 +580,7 @@ function renderShowcaseView() {
 }
 
 function renderRecipeCard(recipe) {
-  const imgSrc = recipe.image || PLACEHOLDER_IMAGE;
+  const imgSrc = resolveDisplayImageSrc(recipe.image) || PLACEHOLDER_IMAGE;
   const totalTime = formatTotalTime(recipe.prepTime, recipe.cookTime);
   const { canEdit } = getEditorAccess();
   const isLocalOnly = canEdit && isRecipeUnsynced(recipe.id, state.overlay);
@@ -583,6 +601,7 @@ function renderRecipeCard(recipe) {
           alt="${escapeHtml(recipe.title)}"
           class="card-image"
           loading="lazy"
+          referrerpolicy="no-referrer"
           onerror="this.onerror=null;this.src='${PLACEHOLDER_IMAGE}';"
         >
         <button
@@ -705,7 +724,7 @@ function renderCookingView(recipe) {
   const session = state.cookingSession;
   const baseServings = recipe.servings || 4;
   const scaleFactor = session.targetServings / baseServings;
-  const imgSrc = recipe.image || '';
+  const imgSrc = resolveDisplayImageSrc(recipe.image);
 
   const multipliers = [0.5, 1, 2, 3];
   const multiplierButtons = multipliers
@@ -806,7 +825,7 @@ function renderCookingView(recipe) {
         </div>
         ${
           imgSrc
-            ? `<img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(recipe.title)}" class="cooking-hero-image" onerror="this.onerror=null;this.src='${PLACEHOLDER_IMAGE}';">`
+            ? `<img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(recipe.title)}" class="cooking-hero-image" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${PLACEHOLDER_IMAGE}';">`
             : ''
         }
       </section>
@@ -1094,6 +1113,197 @@ function populateRecipeForm(recipe, isEdit = false) {
   dom.formInstructions.value = (recipe.instructions || []).join('\n');
   dom.formSourceUrl.value = recipe.sourceUrl || '';
   dom.formNotes.value = recipe.notes || '';
+  updateImageFieldUI();
+}
+
+function setImageNotice(text, variant = 'warning', showExtractBtn = false) {
+  if (!text) {
+    dom.formImageNotice.classList.add('hidden');
+    dom.formImageNotice.className = 'alert hidden';
+    dom.formImageNoticeText.textContent = '';
+    dom.resolveGooglePhotosBtn.classList.add('hidden');
+    return;
+  }
+  dom.formImageNotice.className = `alert alert-${variant}`;
+  dom.formImageNoticeText.textContent = text;
+  dom.resolveGooglePhotosBtn.classList.toggle('hidden', !showExtractBtn);
+}
+
+let imagePreviewDebounce = null;
+let latestImagePreviewValue = '';
+
+function updateImageFieldUI({ immediate = false } = {}) {
+  const raw = dom.formImage.value.trim();
+  latestImagePreviewValue = raw;
+  clearTimeout(imagePreviewDebounce);
+
+  if (!raw) {
+    setImageNotice('');
+    dom.formImagePreviewWrap.classList.add('hidden');
+    dom.formImagePreview.removeAttribute('src');
+    return;
+  }
+
+  const kind = classifyImageUrl(raw);
+  if (kind === 'google-private') {
+    setImageNotice(
+      'This Google Photos address is a private page link, not an image file. Upload the photo directly (Upload Photo) or create a public share link instead.',
+      'warning',
+      false
+    );
+    dom.formImagePreviewWrap.classList.add('hidden');
+    dom.formImagePreview.removeAttribute('src');
+    return;
+  }
+
+  if (kind === 'google-share') {
+    setImageNotice(
+      'Google Photos share links point to a webpage, not the image itself. Click "Extract Image URL" to grab the direct image link, or use Upload Photo for a permanent copy.',
+      'warning',
+      true
+    );
+    dom.formImagePreviewWrap.classList.add('hidden');
+    dom.formImagePreview.removeAttribute('src');
+    return;
+  }
+
+  const safe = sanitizeUrl(raw);
+  if (!safe) {
+    setImageNotice('Please enter a valid http://, https://, or relative image path.', 'warning', false);
+    dom.formImagePreviewWrap.classList.add('hidden');
+    dom.formImagePreview.removeAttribute('src');
+    return;
+  }
+
+  if (kind === 'google-direct') {
+    setImageNotice(
+      'Direct Google Photos links can eventually expire or break. Use Upload Photo if you want a permanent copy stored with your recipe.',
+      'warning',
+      false
+    );
+  } else if (!raw.startsWith('data:image/')) {
+    setImageNotice('');
+  }
+
+  const loadPreview = () => {
+    if (latestImagePreviewValue !== raw) return;
+    const displaySrc = resolveDisplayImageSrc(safe);
+    dom.formImagePreview.src = displaySrc;
+    dom.formImagePreviewWrap.classList.remove('hidden');
+  };
+
+  if (immediate) {
+    loadPreview();
+  } else {
+    imagePreviewDebounce = setTimeout(loadPreview, 250);
+  }
+}
+
+async function handleResolveGooglePhotosClick() {
+  const raw = dom.formImage.value.trim();
+  if (!raw) return;
+
+  dom.resolveGooglePhotosBtn.disabled = true;
+  dom.resolveGooglePhotosBtn.textContent = 'Extracting...';
+  try {
+    const directUrl = await resolveGooglePhotosImageUrl(raw, state.settings.corsProxy);
+    dom.formImage.value = upgradeGoogleImageSize(directUrl, 1200);
+    setImageNotice(
+      'Extracted direct image URL from Google Photos. Note: Google links can expire later, so Upload Photo is more permanent.',
+      'success',
+      false
+    );
+    latestImagePreviewValue = dom.formImage.value.trim();
+    dom.formImagePreview.src = latestImagePreviewValue;
+    dom.formImagePreviewWrap.classList.remove('hidden');
+  } catch (err) {
+    setImageNotice(err.message, 'warning', true);
+  } finally {
+    dom.resolveGooglePhotosBtn.disabled = false;
+    dom.resolveGooglePhotosBtn.textContent = 'Extract Image URL';
+  }
+}
+
+function compressImageFile(file, maxWidth, quality) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Could not read the selected image file.'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('That file could not be decoded as an image.'));
+      img.onload = () => {
+        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+        const width = Math.max(1, Math.round(img.width * scale));
+        const height = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+        const dataUrl = canvas.toDataURL('image/jpeg', quality);
+        resolve(dataUrl);
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function handleImageFileUpload(e) {
+  const file = e.target.files?.[0];
+  e.target.value = '';
+  if (!file) return;
+
+  if (!file.type.startsWith('image/')) {
+    setImageNotice('Please select an image file (JPEG, PNG, WebP, etc.).', 'danger', false);
+    return;
+  }
+
+  dom.formImageUploadLabel.classList.add('disabled');
+  setImageNotice('Optimizing photo...', 'success', false);
+
+  try {
+    if (isGitHubSyncConfigured(state.settings)) {
+      const dataUrl = await compressImageFile(file, 1200, 0.82);
+      const baseName = (dom.formTitle.value.trim() || file.name.replace(/\.[^.]+$/, '') || 'recipe')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 32) || 'recipe';
+      const filename = `${baseName}-${Math.random().toString(36).slice(2, 7)}.jpg`;
+
+      setImageNotice('Uploading photo to your GitHub repository...', 'success', false);
+      const uploaded = await uploadImageToGitHub(dataUrl, filename, state.settings);
+      uploadedImagePreviews.set(uploaded.path, dataUrl);
+      dom.formImage.value = uploaded.path;
+      latestImagePreviewValue = uploaded.path;
+      dom.formImagePreview.src = dataUrl;
+      dom.formImagePreviewWrap.classList.remove('hidden');
+      setImageNotice(
+        `Uploaded to GitHub as ${uploaded.path}. Save the recipe and Sync to GitHub so other devices see it too.`,
+        'success',
+        false
+      );
+    } else {
+      const dataUrl = await compressImageFile(file, 850, 0.72);
+      dom.formImage.value = dataUrl;
+      latestImagePreviewValue = dataUrl;
+      dom.formImagePreview.src = dataUrl;
+      dom.formImagePreviewWrap.classList.remove('hidden');
+      const approxKb = Math.round((dataUrl.length * 0.75) / 1024);
+      setImageNotice(
+        `Embedded photo (~${approxKb} KB). Tip: configure GitHub Sync in Settings to store photos cleanly inside your repository.`,
+        'warning',
+        false
+      );
+    }
+  } catch (err) {
+    setImageNotice(`Photo upload failed: ${err.message}`, 'danger', false);
+  } finally {
+    dom.formImageUploadLabel.classList.remove('disabled');
+  }
 }
 
 function resetImportUI() {
@@ -1105,6 +1315,9 @@ function resetImportUI() {
   dom.urlImportStatus.classList.add('hidden');
   dom.parseSuccessBanner.classList.add('hidden');
   dom.formValidationError.classList.add('hidden');
+  setImageNotice('');
+  dom.formImagePreviewWrap.classList.add('hidden');
+  dom.formImagePreview.removeAttribute('src');
 }
 
 function openRecipeModalForAdd() {
@@ -1572,6 +1785,29 @@ function wireGlobalEvents() {
   dom.parsePastedHtmlBtn.addEventListener('click', handlePastedHtmlOrTextImport);
   dom.parsePlainTextBtn.addEventListener('click', handlePlainTextImport);
   dom.recipeForm.addEventListener('submit', handleRecipeFormSubmit);
+  dom.formImage.addEventListener('input', () => updateImageFieldUI());
+  dom.formImage.addEventListener('paste', () => setTimeout(() => updateImageFieldUI({ immediate: true }), 0));
+  dom.resolveGooglePhotosBtn.addEventListener('click', handleResolveGooglePhotosClick);
+  dom.formImageFileInput.addEventListener('change', handleImageFileUpload);
+  dom.formImagePreview.addEventListener('error', () => {
+    const raw = dom.formImage.value.trim();
+    if (!raw || latestImagePreviewValue !== raw) return;
+    dom.formImagePreviewWrap.classList.add('hidden');
+    const kind = classifyImageUrl(raw);
+    if (kind === 'google-direct') {
+      setImageNotice(
+        'This Google Photos image link failed to load (it may have expired or require sign-in). Use Upload Photo instead.',
+        'warning',
+        false
+      );
+    } else if (kind !== 'google-share' && kind !== 'google-private') {
+      setImageNotice(
+        'That link did not load as an image. It may be a webpage rather than a direct image URL, or the host may block embedding. Try Upload Photo instead.',
+        'warning',
+        false
+      );
+    }
+  });
 
   // Settings actions
   dom.settingTheme.addEventListener('change', () => {

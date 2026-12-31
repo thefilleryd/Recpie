@@ -345,6 +345,11 @@ body {
   overflow: hidden;
 }
 
+.file-btn.disabled {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
 /* Main */
 .main-content {
   flex: 1;
@@ -1165,6 +1170,27 @@ body {
   flex-wrap: wrap;
   gap: 0.5rem;
   margin-top: 0.6rem;
+}
+
+.image-upload-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.image-preview-wrap {
+  margin-top: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--bg-subtle);
+  max-width: 260px;
+}
+
+.image-preview-img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
 }
 
 .fallback-details {

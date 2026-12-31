@@ -71,6 +71,9 @@ export function sanitizeUrl(url) {
   if (raw.startsWith('./') || raw.startsWith('../') || raw.startsWith('assets/')) {
     return raw;
   }
+  if (/^data:image\/(?:jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(raw)) {
+    return raw;
+  }
   try {
     const parsed = new URL(raw, window.location.href);
     if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
@@ -80,6 +83,43 @@ export function sanitizeUrl(url) {
     return '';
   }
   return '';
+}
+
+export function classifyImageUrl(url) {
+  const raw = String(url ?? '').trim();
+  if (!raw) return 'empty';
+  let parsed;
+  try {
+    parsed = new URL(raw, window.location.href);
+  } catch {
+    return 'other';
+  }
+  const host = parsed.hostname.toLowerCase();
+  const path = parsed.pathname.toLowerCase();
+
+  if (host === 'photos.app.goo.gl') {
+    return 'google-share';
+  }
+  if (host === 'photos.google.com') {
+    if (path.startsWith('/share/') || path.includes('/share/')) {
+      return 'google-share';
+    }
+    return 'google-private';
+  }
+  if (host.endsWith('.googleusercontent.com') || host.endsWith('.ggpht.com')) {
+    return 'google-direct';
+  }
+  return 'other';
+}
+
+export function upgradeGoogleImageSize(url, width = 1200) {
+  const raw = String(url ?? '').trim();
+  if (!raw) return '';
+  if (!/^https?:\/\/[^/]*(?:googleusercontent\.com|ggpht\.com)\//i.test(raw)) {
+    return raw;
+  }
+  // Google Photos og:image links often carry a cropped social suffix like =w600-h315-p-k
+  return raw.replace(/=[whs]\d+[^/?#]*(?=[?#]|$)/i, `=w${width}`);
 }
 
 export function normalizeUrl(url) {

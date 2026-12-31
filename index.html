@@ -158,8 +158,22 @@
             </div>
 
             <div class="field col-span-2">
-              <label class="field-label" for="formImage">Image URL (optional)</label>
-              <input type="text" id="formImage" class="input" placeholder="https://... or ./assets/recipes/placeholder.svg">
+              <label class="field-label" for="formImage">Image URL or Uploaded Photo (optional)</label>
+              <div class="inline-input-group">
+                <input type="text" id="formImage" class="input" placeholder="Direct image URL (https://...) or ./assets/recipes/photo.jpg">
+                <label class="btn btn-secondary file-btn image-upload-btn" id="formImageUploadLabel">
+                  Upload Photo
+                  <input type="file" id="formImageFileInput" accept="image/*" class="sr-only">
+                </label>
+              </div>
+              <p class="field-help">Paste a direct image link (not a webpage or private Google Photos URL), or upload a photo directly.</p>
+              <div id="formImageNotice" class="alert hidden" role="status">
+                <span id="formImageNoticeText"></span>
+                <button type="button" class="btn btn-sm btn-secondary hidden" id="resolveGooglePhotosBtn">Extract Image URL</button>
+              </div>
+              <div id="formImagePreviewWrap" class="image-preview-wrap hidden">
+                <img id="formImagePreview" class="image-preview-img" alt="Recipe image preview" referrerpolicy="no-referrer">
+              </div>
             </div>
 
             <div class="field col-span-2">

@@ -1,4 +1,4 @@
-import { sanitizeUrl } from './utils.js';
+import { sanitizeUrl, upgradeGoogleImageSize } from './utils.js';
 
 export function parseIsoDurationToMinutes(iso) {
   if (typeof iso === 'number' && Number.isFinite(iso)) return Math.round(iso);
@@ -479,4 +479,49 @@ export async function fetchAndParseRecipeUrl(url, corsProxyTemplate) {
       );
     }
   }
+}
+
+export async function resolveGooglePhotosImageUrl(shareUrl, corsProxyTemplate) {
+  const safeUrl = sanitizeUrl(shareUrl);
+  if (!safeUrl || (!safeUrl.startsWith('http://') && !safeUrl.startsWith('https://'))) {
+    throw new Error('Please enter a valid Google Photos share link.');
+  }
+
+  const proxyUrl = buildCorsProxyUrl(corsProxyTemplate, safeUrl);
+  if (!proxyUrl) {
+    throw new Error('No CORS proxy is configured in Settings, so this share link cannot be resolved automatically.');
+  }
+
+  let html = '';
+  try {
+    html = await fetchWithTimeout(proxyUrl, 12000);
+  } catch (err) {
+    throw new Error(`Could not read the Google Photos share page (${err.message}). Try using Upload Photo instead.`);
+  }
+
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(html, 'text/html');
+  const candidates = [
+    doc.querySelector('meta[property="og:image"]')?.getAttribute('content'),
+    doc.querySelector('meta[name="twitter:image"]')?.getAttribute('content'),
+    doc.querySelector('link[rel="image_src"]')?.getAttribute('href'),
+  ].filter(Boolean);
+
+  for (const candidate of candidates) {
+    const cleaned = upgradeGoogleImageSize(decodeHtmlEntities(candidate).trim(), 1200);
+    if (/^https?:\/\/[^/]*(?:googleusercontent\.com|ggpht\.com)\//i.test(cleaned)) {
+      const sanitized = sanitizeUrl(cleaned);
+      if (sanitized) return sanitized;
+    }
+  }
+
+  // Fallback scan in raw HTML for a lh3.googleusercontent.com/pw/ URL
+  const pwMatch = html.match(/https:\/\/lh\d+\.googleusercontent\.com\/pw\/[A-Za-z0-9_-]+/);
+  if (pwMatch) {
+    return `${pwMatch[0]}=w1200`;
+  }
+
+  throw new Error(
+    'Could not find a direct photo URL on that Google Photos page. Make sure the link is a public share link (not a private browser URL), or use Upload Photo instead.'
+  );
 }
