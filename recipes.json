@@ -1,8 +1,48 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-31T16:17:55.243Z",
+  "updatedAt": "2026-12-31T16:41:18.412Z",
   "publicReadOnly": false,
   "recipes": [
+    {
+      "id": "lepinja-luftigt-br-d-fr-n-balkan-d2i8j",
+      "title": "Lepinja- Luftigt bröd från Balkan",
+      "summary": "Luftiga, mjuka och saftiga bröd från Balkan. Lepinja är en blandning mellan pitabröd och luftiga frallor. Urläckra att öppna upp och fylla med något gott som cevapcici eller pljeskavica.",
+      "image": "",
+      "prepTime": 0,
+      "cookTime": 0,
+      "servings": 8,
+      "tags": [
+        "Bakverk",
+        "Balkan",
+        "Bröd",
+        "Veganskt",
+        "Vegetariskt"
+      ],
+      "ingredients": [
+        "5 dl ljummet vatten",
+        "30 g färsk jäst (alternativt 3 tsk torrjäst)",
+        "Ca 10–11 dl vetemjöl",
+        "½ dl olja",
+        "2 tsk salt",
+        "1 msk socker"
+      ],
+      "instructions": [
+        "Lös upp jästen: Lös upp jästen och socker med ljummet vatten.",
+        "Tillsätt olja: Tillsätt olja och blanda.",
+        "Knåda degen: Blanda i mjöl och salt. Knåda degen en bra stund, gärna i bakmaskin i ca 10 min. Degen ska vara ganska kladdig men ändå kännas smidig.",
+        "Första jäsning: Mjöla degen, täck med en plastpåse och låt vila i rumstemperatur i ca 1–1,5 h eller i kylen över natten.",
+        "Forma degbollar: Häll ut degen på mjölat bord, dela degen i 8 bitar och forma sedan bitarna till bollar. Låt vila under bakduk i ca 30 min.",
+        "Platta ut och mönstra: Ta en degboll och lägg på mjölat bord. Tryck varsamt ut bollen med fingrarna till ett runt bröd som är ca 0,5 cm tjockt och ca 15 cm stor i omkretsen. Lägg på en plåt med bakplåtspapper. Gör ett rutat mönster på brödets ovansida med en kniv. (Editorial note: Source writes \"ca 15 cm stor i omkretsen\", which is likely a typo for diameter.)",
+        "Andra jäsning: Täck bröden med en bakduk och låt vila i 30 min.",
+        "Grädda: Värm ugnen till 225°. Grädda bröden mitt i ugnen i ca 12–15 min.",
+        "Svalna: Ta ut från ugnen och täck direkt med en bakduk. Låt svalna och förvara sedan i en påse."
+      ],
+      "sourceUrl": "https://zeinaskitchen.se/lepinja/",
+      "notes": "Author: Zeina Mourtada\n\nPassive Time: 1–1,5 h (rumstemperatur) eller över natten (kyl); 30 min + 30 min\n\nNotes, Tips & Variations:\n- Substitutions: 30 g färsk jäst kan ersättas med 3 tsk torrjäst.\n\nServing Suggestions:\n- Servera med önskat tillbehör; extra gott att öppna upp och fylla med cevapcici eller pljeskavica.\n\nMake-Ahead, Storage & Reheating:\n- Make-ahead: Degen kan vila i kylen över natten.\n- Storage / Refrigerator: Förvara avsvalnade bröd i en påse.\n- Freezer: Frys in bröden som blir över, helst samma dag som de bakats; håller fräscha och goda upp till 3 månader.",
+      "favorite": false,
+      "isStarter": false,
+      "updatedAt": "2026-12-31T16:41:15.459Z"
+    },
     {
       "id": "soy-sauce-eggs-shoyu-tamago-rowfb",
       "title": "Soy Sauce Eggs (Shoyu Tamago)",
