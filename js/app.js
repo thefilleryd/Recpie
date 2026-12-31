@@ -6,7 +6,6 @@ import {
   formatDuration,
   formatTotalTime,
   formatIngredientLine,
-  extractIngredientKeywords,
 } from './utils.js';
 import {
   parseRecipeFromHtml,
@@ -42,7 +41,6 @@ const state = {
   recipes: [],
   settings: loadSettings(),
   searchQuery: '',
-  fridgeMode: false,
   activeFilter: 'All',
   currentRecipeId: null,
   cookingSession: {
@@ -344,7 +342,7 @@ async function handleRouteChange() {
   }
 }
 
-// Filtering & Fridge Matching
+// Filtering & Search
 function getAllTags() {
   const tagSet = new Set();
   state.recipes.forEach((r) => {
@@ -361,9 +359,8 @@ function isQuickMeal(recipe) {
 
 function filterRecipes() {
   const rawQuery = state.searchQuery.trim().toLowerCase();
-  const useFridgeMatch = state.fridgeMode || rawQuery.includes(',');
 
-  let list = state.recipes.filter((recipe) => {
+  const list = state.recipes.filter((recipe) => {
     if (state.activeFilter === 'Favorites' && !recipe.favorite) return false;
     if (state.activeFilter === 'Quick Meals' && !isQuickMeal(recipe)) return false;
     if (
@@ -379,20 +376,6 @@ function filterRecipes() {
 
     if (!rawQuery) return true;
 
-    if (useFridgeMatch) {
-      const wantedIngredients = rawQuery
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
-      if (wantedIngredients.length === 0) return true;
-      const recipeIngredientTexts = (recipe.ingredients || []).map((line) =>
-        extractIngredientKeywords(line)
-      );
-      return wantedIngredients.every((needle) =>
-        recipeIngredientTexts.some((ing) => ing.includes(needle))
-      );
-    }
-
     const terms = rawQuery.split(/\s+/).filter(Boolean);
     const haystack = [
       recipe.title,
@@ -407,18 +390,15 @@ function filterRecipes() {
     return terms.every((term) => haystack.includes(term));
   });
 
-  const fridgeCount =
-    useFridgeMatch && rawQuery
-      ? rawQuery
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean).length
-      : 0;
-
-  return { recipes: list, useFridgeMatch, fridgeCount };
+  return list;
 }
 
 // Rendering: Showcase View
+function getTagsToggleLabel(showTags) {
+  if (showTags) return 'Hide Tags';
+  return state.activeFilter !== 'All' ? `Tags (${state.activeFilter})` : 'Show Tags';
+}
+
 function buildShowcaseChipsHtml(favCount, allTags, hasActiveFilters) {
   return [
     `<button type="button" class="chip ${state.activeFilter === 'All' ? 'active' : ''}" data-filter="All">All (${state.recipes.length})</button>`,
@@ -437,18 +417,16 @@ function buildShowcaseChipsHtml(favCount, allTags, hasActiveFilters) {
 }
 
 function updateShowcaseResultsOnly() {
-  const { recipes, useFridgeMatch, fridgeCount } = filterRecipes();
+  const recipes = filterRecipes();
   const favCount = state.recipes.filter((r) => r.favorite).length;
   const allTags = getAllTags().filter((t) => t.toLowerCase() !== 'quick meals');
-  const hasActiveFilters =
-    Boolean(state.searchQuery.trim()) || state.activeFilter !== 'All' || state.fridgeMode;
+  const hasActiveFilters = Boolean(state.searchQuery.trim()) || state.activeFilter !== 'All';
+  const showTags = state.settings.showTags !== false;
 
   const chipBar = document.getElementById('chipBar');
-  const hintEl = document.getElementById('discoveryHint');
   const resultsEl = document.getElementById('showcaseResults');
   const clearBtn = document.getElementById('clearSearchBtn');
-  const fridgeBtn = document.getElementById('fridgeModeBtn');
-  const searchInput = document.getElementById('searchInput');
+  const tagsBtn = document.getElementById('toggleTagsBtn');
 
   if (!chipBar || !resultsEl) {
     renderShowcaseView();
@@ -458,33 +436,19 @@ function updateShowcaseResultsOnly() {
   if (clearBtn) {
     clearBtn.classList.toggle('hidden', !state.searchQuery);
   }
-  if (fridgeBtn) {
-    fridgeBtn.setAttribute('aria-pressed', state.fridgeMode ? 'true' : 'false');
-  }
-  if (searchInput) {
-    searchInput.placeholder = state.fridgeMode
-      ? 'Enter ingredients separated by commas (e.g., chicken, garlic, lemon)...'
-      : 'Search titles, ingredients, steps, or comma-separated fridge items...';
-  }
-  if (hintEl) {
-    hintEl.innerHTML = useFridgeMatch
-      ? '<strong>Fridge Mode active:</strong> showing recipes containing <em>all</em> comma-separated ingredients.'
-      : 'Tip: Search across titles, tags, ingredients, and instructions—or type comma-separated items like <code>garlic, lemon</code>.';
+  if (tagsBtn) {
+    tagsBtn.setAttribute('aria-expanded', showTags ? 'true' : 'false');
+    tagsBtn.textContent = getTagsToggleLabel(showTags);
   }
 
+  chipBar.classList.toggle('hidden', !showTags);
   chipBar.innerHTML = buildShowcaseChipsHtml(favCount, allTags, hasActiveFilters);
 
   const cardsHtml = recipes.length
-    ? `<div class="recipe-grid">${recipes
-        .map((recipe) => renderRecipeCard(recipe, useFridgeMatch, fridgeCount))
-        .join('')}</div>`
+    ? `<div class="recipe-grid">${recipes.map((recipe) => renderRecipeCard(recipe)).join('')}</div>`
     : `<div class="empty-state">
         <h2>No matching recipes found</h2>
-        <p>${
-          useFridgeMatch
-            ? 'Try fewer comma-separated ingredients or clear your filters.'
-            : 'Try adjusting your search terms, clearing filters, or adding a new recipe.'
-        }</p>
+        <p>Try adjusting your search terms, clearing filters, or adding a new recipe.</p>
         <button type="button" class="btn btn-secondary" id="emptyResetBtn">Show All Recipes</button>
       </div>`;
 
@@ -533,25 +497,19 @@ function buildSyncBannerHtml() {
 }
 
 function renderShowcaseView() {
-  const { recipes, useFridgeMatch, fridgeCount } = filterRecipes();
+  const recipes = filterRecipes();
   const favCount = state.recipes.filter((r) => r.favorite).length;
   const allTags = getAllTags().filter((t) => t.toLowerCase() !== 'quick meals');
-  const hasActiveFilters =
-    Boolean(state.searchQuery.trim()) || state.activeFilter !== 'All' || state.fridgeMode;
+  const hasActiveFilters = Boolean(state.searchQuery.trim()) || state.activeFilter !== 'All';
+  const showTags = state.settings.showTags !== false;
 
   const chipsHtml = buildShowcaseChipsHtml(favCount, allTags, hasActiveFilters);
 
   const cardsHtml = recipes.length
-    ? `<div class="recipe-grid">${recipes
-        .map((recipe) => renderRecipeCard(recipe, useFridgeMatch, fridgeCount))
-        .join('')}</div>`
+    ? `<div class="recipe-grid">${recipes.map((recipe) => renderRecipeCard(recipe)).join('')}</div>`
     : `<div class="empty-state">
         <h2>No matching recipes found</h2>
-        <p>${
-          useFridgeMatch
-            ? 'Try fewer comma-separated ingredients or clear your filters.'
-            : 'Try adjusting your search terms, clearing filters, or adding a new recipe.'
-        }</p>
+        <p>Try adjusting your search terms, clearing filters, or adding a new recipe.</p>
         <button type="button" class="btn btn-secondary" id="emptyResetBtn">Show All Recipes</button>
       </div>`;
 
@@ -570,33 +528,22 @@ function renderShowcaseView() {
               id="searchInput"
               class="search-input"
               value="${escapeHtml(state.searchQuery)}"
-              placeholder="${
-                state.fridgeMode
-                  ? 'Enter ingredients separated by commas (e.g., chicken, garlic, lemon)...'
-                  : 'Search titles, ingredients, steps, or comma-separated fridge items...'
-              }"
+              placeholder="Search recipes by title, ingredient, tag, or step..."
               aria-label="Search recipes"
             >
             <button type="button" class="search-clear ${state.searchQuery ? '' : 'hidden'}" id="clearSearchBtn" aria-label="Clear search">✕</button>
           </div>
           <button
             type="button"
-            class="fridge-toggle"
-            id="fridgeModeBtn"
-            aria-pressed="${state.fridgeMode ? 'true' : 'false'}"
-            title="Match recipes containing ALL comma-separated ingredients"
+            class="tags-toggle"
+            id="toggleTagsBtn"
+            aria-expanded="${showTags ? 'true' : 'false'}"
+            aria-controls="chipBar"
           >
-            <span aria-hidden="true">🧊</span> What's in My Fridge?
+            ${escapeHtml(getTagsToggleLabel(showTags))}
           </button>
         </div>
-        <p class="discovery-hint" id="discoveryHint">
-          ${
-            useFridgeMatch
-              ? '<strong>Fridge Mode active:</strong> showing recipes containing <em>all</em> comma-separated ingredients.'
-              : 'Tip: Search across titles, tags, ingredients, and instructions—or type comma-separated items like <code>garlic, lemon</code>.'
-          }
-        </p>
-        <div class="chip-bar" id="chipBar" role="group" aria-label="Quick category filters">
+        <div class="chip-bar ${showTags ? '' : 'hidden'}" id="chipBar" role="group" aria-label="Quick category filters">
           ${chipsHtml}
         </div>
       </section>
@@ -614,15 +561,19 @@ function renderShowcaseView() {
   wireDynamicShowcaseButtons();
 }
 
-function renderRecipeCard(recipe, useFridgeMatch, fridgeCount) {
+function renderRecipeCard(recipe) {
   const imgSrc = recipe.image || PLACEHOLDER_IMAGE;
   const totalTime = formatTotalTime(recipe.prepTime, recipe.cookTime);
   const { canEdit } = getEditorAccess();
   const isLocalOnly = canEdit && isRecipeUnsynced(recipe.id, state.overlay);
-  const tagsHtml = (recipe.tags || [])
-    .slice(0, 3)
-    .map((t) => `<span class="tag-pill">${escapeHtml(t)}</span>`)
-    .join('');
+  const showTags = state.settings.showTags !== false;
+  const tagsHtml = showTags
+    ? (recipe.tags || [])
+        .slice(0, 3)
+        .map((t) => `<span class="tag-pill">${escapeHtml(t)}</span>`)
+        .join('')
+    : '';
+  const hasFooterTags = isLocalOnly || Boolean(tagsHtml);
 
   return `
     <article class="recipe-card">
@@ -650,19 +601,18 @@ function renderRecipeCard(recipe, useFridgeMatch, fridgeCount) {
           <span>⏱ ${escapeHtml(totalTime)}</span>
           <span>🍽 ${recipe.servings} servings</span>
         </div>
-        <div class="card-tags">
-          ${
-            isLocalOnly
-              ? `<span class="tag-pill local-pill" title="Saved locally in this browser, not yet synced to recipes.json">Local only</span>`
-              : ''
-          }
-          ${
-            useFridgeMatch && fridgeCount > 0
-              ? `<span class="tag-pill fridge-match-pill">✓ Matches all ${fridgeCount}</span>`
-              : ''
-          }
-          ${tagsHtml}
-        </div>
+        ${
+          hasFooterTags
+            ? `<div class="card-tags">
+                ${
+                  isLocalOnly
+                    ? `<span class="tag-pill local-pill" title="Saved locally in this browser, not yet synced to recipes.json">Local only</span>`
+                    : ''
+                }
+                ${tagsHtml}
+              </div>`
+            : ''
+        }
       </div>
     </article>
   `;
@@ -682,7 +632,6 @@ function wireDynamicShowcaseButtons() {
   if (resetBtn) {
     resetBtn.addEventListener('click', () => {
       state.searchQuery = '';
-      state.fridgeMode = false;
       state.activeFilter = 'All';
       const searchInput = document.getElementById('searchInput');
       if (searchInput) searchInput.value = '';
@@ -722,12 +671,12 @@ function wireShowcaseEvents() {
     });
   }
 
-  const fridgeBtn = document.getElementById('fridgeModeBtn');
-  if (fridgeBtn) {
-    fridgeBtn.addEventListener('click', () => {
-      state.fridgeMode = !state.fridgeMode;
+  const tagsBtn = document.getElementById('toggleTagsBtn');
+  if (tagsBtn) {
+    tagsBtn.addEventListener('click', () => {
+      const nextShow = !(state.settings.showTags !== false);
+      state.settings = saveSettings({ ...state.settings, showTags: nextShow });
       updateShowcaseResultsOnly();
-      searchInput?.focus();
     });
   }
 }
@@ -807,6 +756,8 @@ function renderCookingView(recipe) {
   const safeSource = sanitizeUrl(recipe.sourceUrl);
   const { canEdit } = getEditorAccess();
   const isLocalOnly = canEdit && isRecipeUnsynced(recipe.id, state.overlay);
+  const showTags = state.settings.showTags !== false;
+  const visibleTags = showTags ? recipe.tags || [] : [];
 
   dom.mainContent.innerHTML = `
     <div class="container cooking-view">
@@ -840,10 +791,10 @@ function renderCookingView(recipe) {
             <div class="stat-box"><span class="stat-label">Base Yield</span><span class="stat-val">${baseServings} servings</span></div>
           </div>
           ${
-            (recipe.tags || []).length || isLocalOnly
+            visibleTags.length || isLocalOnly
               ? `<div class="card-tags">
                   ${isLocalOnly ? `<span class="tag-pill local-pill">Local only</span>` : ''}
-                  ${(recipe.tags || []).map((t) => `<span class="tag-pill">${escapeHtml(t)}</span>`).join('')}
+                  ${visibleTags.map((t) => `<span class="tag-pill">${escapeHtml(t)}</span>`).join('')}
                 </div>`
               : ''
           }

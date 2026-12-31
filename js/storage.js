@@ -12,6 +12,7 @@ export const DEFAULT_SETTINGS = {
   githubToken: '',
   lastSyncedAt: '',
   editorMode: 'auto', // 'auto' | 'owner' | 'reader'
+  showTags: true,
 };
 
 export function normalizeRecipe(raw) {
