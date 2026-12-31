@@ -1,8 +1,47 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-27T16:20:38.594Z",
+  "updatedAt": "2026-12-31T16:06:30.100Z",
   "publicReadOnly": false,
   "recipes": [
+    {
+      "id": "soy-sauce-eggs-shoyu-tamago-rowfb",
+      "title": "Soy Sauce Eggs (Shoyu Tamago)",
+      "summary": "Full of sweet, salty, savoury funkiness, the flavour of these jammy Soy Sauce Eggs, also known as ramen eggs, will delight you! Enjoy them over noodles, sticky rice, or just on their own as a heavenly snack.",
+      "image": "https://www.sandravalvassori.com/wp-content/uploads/2023/01/soy-sauce-eggs-3308.jpg",
+      "prepTime": 5,
+      "cookTime": 7,
+      "servings": 6,
+      "tags": [
+        "Main",
+        "Side",
+        "soy marinated eggs",
+        "Shoyu Tamago",
+        "ramen eggs",
+        "jammy eggs in soy sauce",
+        "how to soft-boil eggs"
+      ],
+      "ingredients": [
+        "6 room temperature large eggs",
+        "3/4 cup low-sodium soy sauce",
+        "2 teaspoons sesame oil ((optional))",
+        "1 Tablespoon honey (or any sweetener of your choice)",
+        "2 Tablespoons rice vinegar",
+        "1/4 cup warm water"
+      ],
+      "instructions": [
+        "In a medium bowl, whisk together the soy sauce, sesame oil, honey, vinegar, and water.",
+        "Bring a medium saucepan of water to a boil. Add a splash of white vinegar and a pinch of salt (*see notes). Lower to a simmer and carefully add the eggs (a skimmer makes this easier). Turn the heat back up to medium high (it should gently boil) and immediately set a timer for 6 minutes and 30 seconds. Use a wooden spoon or chopstick to swirl the water and eggs in a circular motion for the first minute or two that the eggs are boiling. This will help the heat distribute evenly as well as help keep the yolks in the center of the egg.",
+        "While the eggs are boiling, fill a large bowl with cold water and ice. When the timer goes off, use a slotted spoon (or skimmer) to transfer the eggs to the prepared ice bath. Let the eggs cool for 7-10 minutes.",
+        "Use a small spoon to gently crack the egg at the bottom wider end, then gently tap the egg all over. (See all my tips in post on how to peel an egg). Carefully peel all the eggs, occasionally dipping them back in the ice water to make the peeling easier.",
+        "Place peeled eggs in the soy sauce marinade, then cover and refrigerate for 2-6 hours or overnight. If the marinade doesn't fully cover the eggs, turn them over halfway through. Alternatively, place a small plate over the eggs to fully submerge them in the marinade.",
+        "Remove the eggs from the soy sauce marinade and carefully slice in half lengthwise. Refrigerate any unused eggs until ready to serve for up to 2 days."
+      ],
+      "sourceUrl": "https://www.sandravalvassori.com/soy-sauce-eggs-shoyu-tamago/",
+      "notes": "",
+      "favorite": false,
+      "isStarter": false,
+      "updatedAt": "2026-12-31T10:10:27.855Z"
+    },
     {
       "id": "chokladmousse-p-tv-ingredienser-f35g4",
       "title": "Chokladmousse på två ingredienser",
