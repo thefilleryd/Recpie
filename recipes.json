@@ -1,13 +1,13 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-31T16:41:18.412Z",
+  "updatedAt": "2026-12-31T19:26:22.701Z",
   "publicReadOnly": false,
   "recipes": [
     {
       "id": "lepinja-luftigt-br-d-fr-n-balkan-d2i8j",
       "title": "Lepinja- Luftigt bröd från Balkan",
       "summary": "Luftiga, mjuka och saftiga bröd från Balkan. Lepinja är en blandning mellan pitabröd och luftiga frallor. Urläckra att öppna upp och fylla med något gott som cevapcici eller pljeskavica.",
-      "image": "",
+      "image": "https://i0.wp.com/media.zeinaskitchen.se/2018/07/PLJESKAVICA-14.jpg?w=2000&ssl=1",
       "prepTime": 0,
       "cookTime": 0,
       "servings": 8,
@@ -41,7 +41,7 @@
       "notes": "Author: Zeina Mourtada\n\nPassive Time: 1–1,5 h (rumstemperatur) eller över natten (kyl); 30 min + 30 min\n\nNotes, Tips & Variations:\n- Substitutions: 30 g färsk jäst kan ersättas med 3 tsk torrjäst.\n\nServing Suggestions:\n- Servera med önskat tillbehör; extra gott att öppna upp och fylla med cevapcici eller pljeskavica.\n\nMake-Ahead, Storage & Reheating:\n- Make-ahead: Degen kan vila i kylen över natten.\n- Storage / Refrigerator: Förvara avsvalnade bröd i en påse.\n- Freezer: Frys in bröden som blir över, helst samma dag som de bakats; håller fräscha och goda upp till 3 månader.",
       "favorite": false,
       "isStarter": false,
-      "updatedAt": "2026-12-31T16:41:15.459Z"
+      "updatedAt": "2026-12-31T19:26:16.846Z"
     },
     {
       "id": "soy-sauce-eggs-shoyu-tamago-rowfb",
