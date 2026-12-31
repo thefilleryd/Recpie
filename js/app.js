@@ -12,6 +12,7 @@ import {
 import {
   parseRecipeFromHtml,
   parseRecipeFromPlainText,
+  parseRecipeFromFile,
   fetchAndParseRecipeUrl,
   resolveGooglePhotosImageUrl,
 } from './parsers.js';
@@ -98,6 +99,12 @@ const dom = {
   pasteHtmlFallbackDetails: document.getElementById('pasteHtmlFallbackDetails'),
   pasteHtmlInput: document.getElementById('pasteHtmlInput'),
   parsePastedHtmlBtn: document.getElementById('parsePastedHtmlBtn'),
+  recipeFileDropzone: document.getElementById('recipeFileDropzone'),
+  importRecipeFileInput: document.getElementById('importRecipeFileInput'),
+  fileImportStatus: document.getElementById('fileImportStatus'),
+  fileDuplicateUrlWarning: document.getElementById('fileDuplicateUrlWarning'),
+  fileDuplicateUrlText: document.getElementById('fileDuplicateUrlText'),
+  openFileDuplicateRecipeBtn: document.getElementById('openFileDuplicateRecipeBtn'),
   importPlainTextInput: document.getElementById('importPlainTextInput'),
   parsePlainTextBtn: document.getElementById('parsePlainTextBtn'),
   parseSuccessBanner: document.getElementById('parseSuccessBanner'),
@@ -1096,6 +1103,7 @@ function switchImportTab(tabName) {
     btn.setAttribute('aria-selected', active ? 'true' : 'false');
   });
   document.getElementById('tabPanelUrl')?.classList.toggle('hidden', tabName !== 'url');
+  document.getElementById('tabPanelFile')?.classList.toggle('hidden', tabName !== 'file');
   document.getElementById('tabPanelText')?.classList.toggle('hidden', tabName !== 'text');
   document.getElementById('tabPanelScratch')?.classList.toggle('hidden', tabName !== 'scratch');
 }
@@ -1310,9 +1318,13 @@ function resetImportUI() {
   dom.importUrlInput.value = '';
   dom.pasteHtmlInput.value = '';
   dom.importPlainTextInput.value = '';
+  if (dom.importRecipeFileInput) dom.importRecipeFileInput.value = '';
   dom.pasteHtmlFallbackDetails.open = false;
   dom.duplicateUrlWarning.classList.add('hidden');
   dom.urlImportStatus.classList.add('hidden');
+  dom.fileImportStatus?.classList.add('hidden');
+  dom.fileDuplicateUrlWarning?.classList.add('hidden');
+  dom.recipeFileDropzone?.classList.remove('is-dragover');
   dom.parseSuccessBanner.classList.add('hidden');
   dom.formValidationError.classList.add('hidden');
   setImageNotice('');
@@ -1417,6 +1429,69 @@ function handlePlainTextImport() {
   populateRecipeForm(parsed, false);
   showParseBanner(parsed, 'Plain text');
   dom.formTitle.focus();
+}
+
+function checkFileDuplicateUrl(rawUrl) {
+  const norm = normalizeUrl(rawUrl);
+  if (!norm || !dom.fileDuplicateUrlWarning) {
+    dom.fileDuplicateUrlWarning?.classList.add('hidden');
+    return null;
+  }
+  const existing = state.recipes.find((r) => r.sourceUrl && normalizeUrl(r.sourceUrl) === norm);
+  if (existing) {
+    dom.fileDuplicateUrlText.textContent = `A recipe from this URL is already saved: "${existing.title}".`;
+    dom.openFileDuplicateRecipeBtn.onclick = () => {
+      closeModal('recipeModal');
+      navigateToRecipe(existing.id);
+    };
+    dom.fileDuplicateUrlWarning.classList.remove('hidden');
+    return existing;
+  }
+  dom.fileDuplicateUrlWarning.classList.add('hidden');
+  return null;
+}
+
+async function processUploadedRecipeFile(file) {
+  if (!file) return;
+  dom.fileImportStatus.classList.add('hidden');
+  dom.fileDuplicateUrlWarning.classList.add('hidden');
+
+  const lowerName = file.name.toLowerCase();
+  const isSupported = /\.(md|markdown|txt|json|html|htm)$/i.test(lowerName) ||
+    file.type.startsWith('text/') ||
+    file.type === 'application/json';
+  if (!isSupported) {
+    dom.fileImportStatus.className = 'alert alert-danger';
+    dom.fileImportStatus.textContent = `Unsupported file type ("${file.name}"). Upload a .md, .txt, or single-recipe .json file.`;
+    dom.fileImportStatus.classList.remove('hidden');
+    return;
+  }
+
+  try {
+    const content = await file.text();
+    const parsed = parseRecipeFromFile(file.name, content);
+    populateRecipeForm(parsed, false);
+    if (parsed.sourceUrl) {
+      checkFileDuplicateUrl(parsed.sourceUrl);
+    }
+    dom.fileImportStatus.className = 'alert alert-success';
+    dom.fileImportStatus.textContent = `Loaded "${file.name}". Review the fields below and click Save Recipe.`;
+    dom.fileImportStatus.classList.remove('hidden');
+    showParseBanner(parsed, file.name);
+    dom.formTitle.focus();
+  } catch (err) {
+    dom.fileImportStatus.className = 'alert alert-warning';
+    dom.fileImportStatus.textContent = err.message;
+    dom.fileImportStatus.classList.remove('hidden');
+  }
+}
+
+function handleRecipeFileInputChange(e) {
+  const file = e.target.files?.[0];
+  e.target.value = '';
+  if (file) {
+    processUploadedRecipeFile(file);
+  }
 }
 
 function handleRecipeFormSubmit(e) {
@@ -1784,6 +1859,29 @@ function wireGlobalEvents() {
   dom.fetchUrlBtn.addEventListener('click', handleUrlFetchImport);
   dom.parsePastedHtmlBtn.addEventListener('click', handlePastedHtmlOrTextImport);
   dom.parsePlainTextBtn.addEventListener('click', handlePlainTextImport);
+  dom.importRecipeFileInput?.addEventListener('change', handleRecipeFileInputChange);
+  if (dom.recipeFileDropzone) {
+    const prevent = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    ['dragenter', 'dragover'].forEach((evt) => {
+      dom.recipeFileDropzone.addEventListener(evt, (e) => {
+        prevent(e);
+        dom.recipeFileDropzone.classList.add('is-dragover');
+      });
+    });
+    ['dragleave', 'drop'].forEach((evt) => {
+      dom.recipeFileDropzone.addEventListener(evt, (e) => {
+        prevent(e);
+        dom.recipeFileDropzone.classList.remove('is-dragover');
+      });
+    });
+    dom.recipeFileDropzone.addEventListener('drop', (e) => {
+      const file = e.dataTransfer?.files?.[0];
+      if (file) processUploadedRecipeFile(file);
+    });
+  }
   dom.recipeForm.addEventListener('submit', handleRecipeFormSubmit);
   dom.formImage.addEventListener('input', () => updateImageFieldUI());
   dom.formImage.addEventListener('paste', () => setTimeout(() => updateImageFieldUI({ immediate: true }), 0));

@@ -18,10 +18,10 @@ export function parseIsoDurationToMinutes(iso) {
   }
 
   let total = 0;
-  const hrMatch = str.match(/(\d+(?:\.\d+)?)\s*(?:h|hr|hrs|hour|hours)\b/i);
-  const minMatch = str.match(/(\d+(?:\.\d+)?)\s*(?:m|min|mins|minute|minutes)\b/i);
-  if (hrMatch) total += Math.round(Number(hrMatch[1]) * 60);
-  if (minMatch) total += Math.round(Number(minMatch[1]));
+  const hrMatch = str.match(/(\d+(?:[.,]\d+)?)\s*(?:h|hr|hrs|hour|hours|tim|timme|timmar)\b/i);
+  const minMatch = str.match(/(\d+(?:[.,]\d+)?)\s*(?:m|min|mins|minute|minutes|minut|minuter)\b/i);
+  if (hrMatch) total += Math.round(Number(hrMatch[1].replace(',', '.')) * 60);
+  if (minMatch) total += Math.round(Number(minMatch[1].replace(',', '.')));
   return total;
 }
 
@@ -449,6 +449,346 @@ async function fetchWithTimeout(url, timeoutMs = 10000) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+function stripInlineMarkdown(str) {
+  return String(str ?? '')
+    .replace(/!\[([^\]]*)\]\([^)]+\)/g, '$1')
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '$1')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/__([^_]+)__/g, '$1')
+    .replace(/(?<!\w)\*([^\s*][^*]*?)\*(?!\w)/g, '$1')
+    .replace(/(?<!\w)_([^\s_][^_]*?)_(?!\w)/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/<([^>\s]+)>/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function extractUrlFromMarkdownValue(raw) {
+  const str = String(raw ?? '').trim();
+  if (!str) return '';
+  const mdLink = str.match(/\((https?:\/\/[^)\s]+)\)/i);
+  if (mdLink) return sanitizeUrl(mdLink[1]);
+  const bareUrl = str.match(/https?:\/\/[^\s)>\]"'`,;]+/i);
+  if (bareUrl) {
+    return sanitizeUrl(bareUrl[0].replace(/[.,;!?]+$/, ''));
+  }
+  const relMatch = str.match(/(\.{1,2}\/[^\s)>]+|assets\/[^\s)>]+)/i);
+  if (relMatch) return sanitizeUrl(relMatch[1]);
+  return '';
+}
+
+function isPlaceholderValue(val) {
+  const trimmed = String(val ?? '').trim();
+  return !trimmed || /^<[^>]+>$/.test(trimmed) || /^(?:n\/a|none|not specified|unknown|-|—)$/i.test(trimmed);
+}
+
+function parseMetaLine(line) {
+  const match = line.match(/^(?:[-*+]\s+)?\*\*([^:*]+?)\s*:?\*\*\s*:?\s*(.+)$/) ||
+    line.match(/^(?:[-*+]\s+)?([A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ0-9\s/()&-]{1,48}):\s*(.+)$/);
+  if (!match) return null;
+  const key = match[1].trim().toLowerCase();
+  const value = match[2].trim();
+  if (!value || isPlaceholderValue(value)) return null;
+  return { key, value };
+}
+
+function formatNoteSectionBlock(heading, lines) {
+  const cleanedLines = [];
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    if (!trimmed || /^---+$/.test(trimmed)) continue;
+    const subMatch = trimmed.match(/^###+\s+(.+)$/);
+    if (subMatch) {
+      cleanedLines.push(`${stripInlineMarkdown(subMatch[1])}:`);
+      continue;
+    }
+    const bulletMatch = trimmed.match(/^(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?(.+)$/);
+    if (bulletMatch) {
+      cleanedLines.push(`- ${stripInlineMarkdown(bulletMatch[1])}`);
+      continue;
+    }
+    cleanedLines.push(stripInlineMarkdown(trimmed));
+  }
+  if (!cleanedLines.length) return '';
+  return `${heading}:\n${cleanedLines.join('\n')}`;
+}
+
+export function parseRecipeFromMarkdown(rawMarkdown) {
+  const text = String(rawMarkdown ?? '').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
+  const lines = text.split('\n');
+
+  let title = '';
+  const summaryLines = [];
+  let prepTime = 0;
+  let cookTime = 0;
+  let totalTime = 0;
+  let servings = 4;
+  let hasServings = false;
+  let tags = [];
+  let image = '';
+  let sourceUrl = '';
+  const extraMetaNotes = [];
+  const ingredients = [];
+  const instructions = [];
+  const noteBlocks = [];
+
+  // Track sections split by ## headings
+  let currentSection = 'header';
+  let currentSectionTitle = '';
+  let currentSectionLines = [];
+  let sawAnyRecipeSection = false;
+  let pendingPhaseLabel = '';
+
+  const flushNoteSection = () => {
+    if (!currentSectionTitle || !currentSectionLines.length) return;
+    const block = formatNoteSectionBlock(currentSectionTitle, currentSectionLines);
+    if (block) noteBlocks.push(block);
+  };
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const rawLine = lines[i];
+    const line = rawLine.trim();
+
+    if (/^---+$/.test(line) || /^\*\*\*+$/.test(line)) continue;
+
+    // H1 = Recipe Title (only take the first)
+    const h1Match = line.match(/^#\s+(.+)$/);
+    if (h1Match && !title) {
+      const candidate = stripInlineMarkdown(h1Match[1]);
+      if (!isPlaceholderValue(candidate)) {
+        title = candidate;
+      }
+      continue;
+    }
+
+    // H2 = Major Section
+    const h2Match = line.match(/^##\s+(.+)$/);
+    if (h2Match) {
+      if (currentSection === 'notes') flushNoteSection();
+      currentSectionTitle = stripInlineMarkdown(h2Match[1]);
+      currentSectionLines = [];
+      pendingPhaseLabel = '';
+
+      const lower = currentSectionTitle.toLowerCase();
+      if (/^(?:ingredients?|ingredienser|what you(?:'ll)? need|shopping list)\b/i.test(lower)) {
+        currentSection = 'ingredients';
+        sawAnyRecipeSection = true;
+      } else if (/^(?:instructions?|directions?|method|preparation|steps?|how to make|instruktioner|g[oö]r s[aå] h[aä]r|tillagning)\b/i.test(lower)) {
+        currentSection = 'instructions';
+        sawAnyRecipeSection = true;
+      } else {
+        currentSection = 'notes';
+      }
+      continue;
+    }
+
+    if (!line) {
+      if (currentSection === 'notes' && currentSectionLines.length) {
+        currentSectionLines.push('');
+      }
+      continue;
+    }
+
+    if (currentSection === 'header') {
+      if (line.startsWith('>')) {
+        const quote = stripInlineMarkdown(line.replace(/^>+\s*/, ''));
+        if (quote && !isPlaceholderValue(quote)) summaryLines.push(quote);
+        continue;
+      }
+
+      const meta = parseMetaLine(line);
+      if (meta) {
+        const { key, value } = meta;
+        if (/^source\b|^url\b|^k[aä]lla\b/.test(key)) {
+          const extracted = extractUrlFromMarkdownValue(value);
+          if (extracted && !sourceUrl) sourceUrl = extracted;
+        } else if (/^author\b|^f[oö]rfattare\b/.test(key)) {
+          extraMetaNotes.push(`Author: ${stripInlineMarkdown(value)}`);
+        } else if (/^(?:servings|yield|serves|portioner)\b/.test(key)) {
+          servings = parseServingsCount(value);
+          hasServings = true;
+        } else if (/^prep\b|^f[oö]rberedelse/.test(key)) {
+          prepTime = parseIsoDurationToMinutes(value) || prepTime;
+        } else if (/^(?:cook|bake|tillagning)\b/.test(key)) {
+          cookTime = parseIsoDurationToMinutes(value) || cookTime;
+        } else if (/^passive\b|^rest\b|^chill\b|^rise\b|^vila\b/.test(key)) {
+          extraMetaNotes.push(`Passive Time: ${stripInlineMarkdown(value)}`);
+        } else if (/^total\b|^totaltid\b/.test(key)) {
+          totalTime = parseIsoDurationToMinutes(value) || totalTime;
+        } else if (/^(?:tags?|categor(?:y|ies)|taggar|kategorier)\b/.test(key)) {
+          tags = stripInlineMarkdown(value)
+            .split(/[,;|]/)
+            .map((t) => t.trim())
+            .filter(Boolean)
+            .slice(0, 8);
+        } else if (/^(?:image|photo|bild)\b/.test(key)) {
+          const extracted = extractUrlFromMarkdownValue(value);
+          if (extracted && !image) image = extracted;
+        }
+        // Intentionally skip Saved / Language metadata lines from notes
+        continue;
+      }
+
+      if (!summaryLines.length && !line.startsWith('-') && !line.startsWith('*') && line.length > 20 && line.length < 300) {
+        summaryLines.push(stripInlineMarkdown(line));
+      }
+      continue;
+    }
+
+    if (currentSection === 'ingredients') {
+      const h3Match = line.match(/^###+\s+(.+)$/);
+      if (h3Match) {
+        const groupName = stripInlineMarkdown(h3Match[1]).replace(/:+$/, '');
+        if (groupName && !isPlaceholderValue(groupName)) {
+          ingredients.push(`${groupName}:`);
+        }
+        continue;
+      }
+      const cleanedIng = stripInlineMarkdown(
+        line.replace(/^(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/, '')
+      );
+      if (cleanedIng && !isPlaceholderValue(cleanedIng)) {
+        ingredients.push(cleanedIng);
+      }
+      continue;
+    }
+
+    if (currentSection === 'instructions') {
+      const h3Match = line.match(/^###+\s+(.+)$/);
+      if (h3Match) {
+        const phase = stripInlineMarkdown(h3Match[1]).replace(/:+$/, '');
+        pendingPhaseLabel = phase && !isPlaceholderValue(phase) ? phase : '';
+        continue;
+      }
+
+      const isStepStart = /^(?:step\s*\d+[:.)]?|\d+[.)]|[-*+])\s+/i.test(line);
+      const cleanedStep = stripInlineMarkdown(
+        line.replace(/^(?:step\s*\d+[:.)]?|\d+[.)]|[-*+])\s+(?:\[[ xX]\]\s+)?/i, '')
+      );
+      if (!cleanedStep || isPlaceholderValue(cleanedStep)) continue;
+
+      if (isStepStart || instructions.length === 0) {
+        const stepText = pendingPhaseLabel
+          ? `${pendingPhaseLabel} — ${cleanedStep}`
+          : cleanedStep;
+        pendingPhaseLabel = '';
+        instructions.push(stepText);
+      } else {
+        // Continuation line belonging to the previous step
+        instructions[instructions.length - 1] += ` ${cleanedStep}`;
+      }
+      continue;
+    }
+
+    if (currentSection === 'notes') {
+      currentSectionLines.push(line);
+    }
+  }
+
+  if (currentSection === 'notes') flushNoteSection();
+
+  if (!sawAnyRecipeSection || (ingredients.length === 0 && instructions.length === 0)) {
+    const fallback = parseRecipeFromPlainText(text);
+    return {
+      ...fallback,
+      parserUsed: 'Markdown Fallback Parser',
+      title: title || fallback.title,
+      summary: summaryLines.join(' ').trim() || fallback.summary,
+      image: image || fallback.image,
+      prepTime: prepTime || fallback.prepTime,
+      cookTime: cookTime || (totalTime && !prepTime ? totalTime : fallback.cookTime),
+      servings: hasServings ? servings : fallback.servings,
+      tags: tags.length ? tags : fallback.tags,
+      sourceUrl: sourceUrl || fallback.sourceUrl,
+      notes: [...extraMetaNotes, ...noteBlocks].filter(Boolean).join('\n\n'),
+    };
+  }
+
+  if (!cookTime && !prepTime && totalTime) {
+    cookTime = totalTime;
+  }
+
+  const allNotes = [...extraMetaNotes, ...noteBlocks].filter(Boolean).join('\n\n');
+
+  return {
+    parserUsed: 'Markdown Recipe File',
+    title: title || 'Imported Recipe',
+    summary: summaryLines.join(' ').trim().slice(0, 360),
+    image,
+    prepTime,
+    cookTime,
+    servings,
+    tags,
+    ingredients,
+    instructions,
+    sourceUrl,
+    notes: allNotes,
+  };
+}
+
+export function parseRecipeFromFile(fileName, rawContent) {
+  const lowerName = String(fileName || '').toLowerCase();
+  const content = String(rawContent ?? '').replace(/^\uFEFF/, '');
+  if (!content.trim()) {
+    throw new Error('The selected file is empty.');
+  }
+
+  if (lowerName.endsWith('.json')) {
+    let parsed;
+    try {
+      parsed = JSON.parse(content);
+    } catch {
+      throw new Error('Could not parse JSON file. Please check that the file is valid JSON.');
+    }
+    if (parsed && Array.isArray(parsed.recipes)) {
+      throw new Error(
+        'This looks like a full recipes.json backup file. Use Settings → Import JSON to restore multiple recipes.'
+      );
+    }
+    if (Array.isArray(parsed)) {
+      throw new Error(
+        'This JSON file contains a list of recipes. Use Settings → Import JSON to restore multiple recipes.'
+      );
+    }
+    if (!parsed || typeof parsed !== 'object') {
+      throw new Error('JSON file does not contain a valid recipe object.');
+    }
+    return {
+      parserUsed: 'JSON Recipe File',
+      title: String(parsed.title || parsed.name || 'Imported Recipe').trim(),
+      summary: String(parsed.summary || parsed.description || '').trim(),
+      image: sanitizeUrl(parsed.image || ''),
+      prepTime: parseIsoDurationToMinutes(parsed.prepTime),
+      cookTime: parseIsoDurationToMinutes(parsed.cookTime),
+      servings: parseServingsCount(parsed.servings ?? parsed.recipeYield),
+      tags: Array.isArray(parsed.tags)
+        ? parsed.tags.map((t) => String(t).trim()).filter(Boolean)
+        : [],
+      ingredients: Array.isArray(parsed.ingredients)
+        ? parsed.ingredients.map((i) => String(i).trim()).filter(Boolean)
+        : [],
+      instructions: Array.isArray(parsed.instructions)
+        ? parsed.instructions.map((s) => String(s).trim()).filter(Boolean)
+        : [],
+      sourceUrl: sanitizeUrl(parsed.sourceUrl || ''),
+      notes: String(parsed.notes || '').trim(),
+    };
+  }
+
+  if (lowerName.endsWith('.md') || lowerName.endsWith('.markdown') || /^#\s+/m.test(content) || /^##\s+(?:ingredients?|instructions?|ingredienser|instruktioner)/im.test(content)) {
+    return parseRecipeFromMarkdown(content);
+  }
+
+  if (lowerName.endsWith('.html') || lowerName.endsWith('.htm')) {
+    return parseRecipeFromHtml(content);
+  }
+
+  return {
+    ...parseRecipeFromPlainText(content),
+    parserUsed: 'Text Recipe File',
+  };
 }
 
 export async function fetchAndParseRecipeUrl(url, corsProxyTemplate) {
