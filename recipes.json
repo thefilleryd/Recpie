@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-31T16:06:30.100Z",
+  "updatedAt": "2026-12-31T16:08:11.637Z",
   "publicReadOnly": false,
   "recipes": [
     {
@@ -174,7 +174,7 @@
       "id": "dumplings-ca-50-st-ngz1l",
       "title": "Dumplings ca 50 st",
       "summary": "",
-      "image": "",
+      "image": "https://photos.app.goo.gl/wP1RFR5rn2HfkPsw7",
       "prepTime": 0,
       "cookTime": 20,
       "servings": 4,
@@ -204,7 +204,7 @@
       "notes": "servera gärna med asiatiskt soja dip",
       "favorite": false,
       "isStarter": false,
-      "updatedAt": "2026-12-15T20:19:16.726Z"
+      "updatedAt": "2026-12-31T16:08:05.811Z"
     },
     {
       "id": "slarviga-ppelfrallor-qd41e",
