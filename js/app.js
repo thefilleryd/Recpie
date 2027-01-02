@@ -79,8 +79,6 @@ const dom = {
   headerSyncLabel: document.getElementById('headerSyncLabel'),
   openAddModalBtn: document.getElementById('openAddModalBtn'),
   openSettingsBtn: document.getElementById('openSettingsBtn'),
-  themeToggleBtn: document.getElementById('themeToggleBtn'),
-  themeIcon: document.getElementById('themeIcon'),
   footerStatusText: document.getElementById('footerStatusText'),
   footerEditorToggleBtn: document.getElementById('footerEditorToggleBtn'),
   toastRegion: document.getElementById('toastRegion'),
@@ -180,14 +178,24 @@ function showToast(message) {
   }, 3400);
 }
 
+function syncThemeSliderUI(theme) {
+  const valid = ['auto', 'light', 'dark'].includes(theme) ? theme : 'auto';
+  if (!dom.settingTheme) return;
+  dom.settingTheme.setAttribute('data-value', valid);
+  dom.settingTheme.querySelectorAll('input[name="settingThemeRadio"]').forEach((input) => {
+    input.checked = input.value === valid;
+  });
+}
+
+function getThemeSliderValue() {
+  const checked = dom.settingTheme?.querySelector('input[name="settingThemeRadio"]:checked');
+  return checked?.value || state.settings.theme || 'auto';
+}
+
 function applyTheme(theme) {
   const valid = ['auto', 'light', 'dark'].includes(theme) ? theme : 'auto';
   document.documentElement.setAttribute('data-theme', valid);
-  const icons = { auto: '◐', light: '☀', dark: '☾' };
-  const labels = { auto: 'Theme: Auto (System)', light: 'Theme: Light', dark: 'Theme: Dark' };
-  dom.themeIcon.textContent = icons[valid];
-  dom.themeToggleBtn.title = `${labels[valid]} — Click to switch`;
-  dom.themeToggleBtn.setAttribute('aria-label', `${labels[valid]}. Click to switch theme.`);
+  syncThemeSliderUI(valid);
 }
 
 function updateChromeUI() {
@@ -712,7 +720,7 @@ function updateWakeLockButtonUI() {
   const btn = document.getElementById('wakeLockToggleBtn');
   if (!btn) return;
   const { supported, active, wanted } = state.wakeLockStatus;
-  btn.setAttribute('aria-pressed', wanted ? 'true' : 'false');
+  btn.setAttribute('aria-checked', wanted ? 'true' : 'false');
   const textEl = btn.querySelector('.wakelock-label');
   if (textEl) {
     if (!supported) {
@@ -790,9 +798,11 @@ function renderCookingView(recipe) {
       <div class="cooking-topbar">
         <button type="button" class="btn btn-secondary" id="backToRecipesBtn">← All Recipes</button>
         <div class="cooking-topbar-actions">
-          <button type="button" class="wakelock-pill" id="wakeLockToggleBtn" aria-pressed="true" title="Prevent screen from sleeping while cooking">
-            <span class="wakelock-dot" aria-hidden="true"></span>
+          <button type="button" class="wakelock-switch" id="wakeLockToggleBtn" role="switch" aria-checked="true" title="Prevent screen from sleeping while cooking">
             <span class="wakelock-label">Screen Awake: On</span>
+            <span class="toggle-track" aria-hidden="true">
+              <span class="toggle-thumb"></span>
+            </span>
           </button>
           <button type="button" class="btn btn-secondary" id="detailFavBtn" aria-pressed="${recipe.favorite ? 'true' : 'false'}">
             ${recipe.favorite ? '♥ Favorited' : '♡ Favorite'}
@@ -1570,7 +1580,7 @@ function openSettingsModal() {
   const { publicReadOnly } = getEditorAccess();
   dom.settingPublicReadOnly.checked = publicReadOnly;
   dom.settingEditorMode.value = state.settings.editorMode || 'auto';
-  dom.settingTheme.value = state.settings.theme || 'auto';
+  syncThemeSliderUI(state.settings.theme || 'auto');
   dom.settingCorsProxy.value = state.settings.corsProxy || '';
   dom.settingGithubRepo.value = state.settings.githubOwnerRepo || '';
   dom.settingGithubBranch.value = state.settings.githubBranch || 'main';
@@ -1593,7 +1603,7 @@ function readSettingsFromForm() {
   const next = saveSettings({
     ...state.settings,
     editorMode: dom.settingEditorMode.value || 'auto',
-    theme: dom.settingTheme.value,
+    theme: getThemeSliderValue(),
     corsProxy: dom.settingCorsProxy.value.trim(),
     githubOwnerRepo: dom.settingGithubRepo.value.trim(),
     githubBranch: dom.settingGithubBranch.value.trim() || 'main',
@@ -1801,15 +1811,6 @@ function wireGlobalEvents() {
     );
   });
 
-  dom.themeToggleBtn.addEventListener('click', () => {
-    const order = ['auto', 'light', 'dark'];
-    const current = state.settings.theme || 'auto';
-    const next = order[(order.indexOf(current) + 1) % order.length];
-    state.settings = saveSettings({ ...state.settings, theme: next });
-    applyTheme(next);
-    showToast(`Theme set to ${next}`);
-  });
-
   // Modal close buttons & backdrop clicks
   document.querySelectorAll('[data-close-modal]').forEach((btn) => {
     btn.addEventListener('click', () => closeModal(btn.getAttribute('data-close-modal')));
@@ -1908,8 +1909,13 @@ function wireGlobalEvents() {
   });
 
   // Settings actions
-  dom.settingTheme.addEventListener('change', () => {
-    applyTheme(dom.settingTheme.value);
+  dom.settingTheme.addEventListener('change', (e) => {
+    const target = e.target;
+    if (target && target.name === 'settingThemeRadio') {
+      const nextTheme = target.value;
+      state.settings = saveSettings({ ...state.settings, theme: nextTheme });
+      applyTheme(nextTheme);
+    }
   });
   dom.exportJsonBtn.addEventListener('click', handleExportJson);
   dom.importJsonInput.addEventListener('change', handleImportJsonFile);

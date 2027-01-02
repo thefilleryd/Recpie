@@ -40,9 +40,6 @@
           </svg>
           <span class="hide-sm">Settings</span>
         </button>
-        <button type="button" class="btn btn-ghost icon-only" id="themeToggleBtn" aria-label="Toggle color theme" title="Toggle Light / Dark / Auto theme">
-          <span id="themeIcon" aria-hidden="true">◐</span>
-        </button>
       </nav>
     </div>
   </header>
@@ -259,12 +256,40 @@
         <section class="settings-section">
           <h3>Appearance</h3>
           <div class="field">
-            <label class="field-label" for="settingTheme">Theme Mode</label>
-            <select id="settingTheme" class="input">
-              <option value="auto">Auto (Match Device)</option>
-              <option value="light">Light Mode</option>
-              <option value="dark">Dark Mode</option>
-            </select>
+            <span class="field-label" id="settingThemeLabel">Theme Mode</span>
+            <div class="theme-slider" id="settingTheme" role="radiogroup" aria-labelledby="settingThemeLabel" data-value="auto">
+              <span class="theme-slider-thumb" aria-hidden="true"></span>
+              <label class="theme-slider-option">
+                <input type="radio" name="settingThemeRadio" value="light" class="sr-only">
+                <span class="theme-slider-text">
+                  <svg class="theme-slider-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="4"></circle>
+                    <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+                  </svg>
+                  <span>Light</span>
+                </span>
+              </label>
+              <label class="theme-slider-option">
+                <input type="radio" name="settingThemeRadio" value="auto" class="sr-only">
+                <span class="theme-slider-text">
+                  <svg class="theme-slider-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9"></circle>
+                    <path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"></path>
+                  </svg>
+                  <span>Auto</span>
+                </span>
+              </label>
+              <label class="theme-slider-option">
+                <input type="radio" name="settingThemeRadio" value="dark" class="sr-only">
+                <span class="theme-slider-text">
+                  <svg class="theme-slider-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"></path>
+                  </svg>
+                  <span>Dark</span>
+                </span>
+              </label>
+            </div>
+            <p class="field-help">Slide between Light, Auto (match device), and Dark mode.</p>
           </div>
         </section>
 
